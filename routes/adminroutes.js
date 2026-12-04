@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 
 
@@ -8,6 +8,7 @@ const adminController = require('../controllers/adminController');
 const requireAdmin = require('../middlewares/adminMiddleware');
 const adminProductController = require('../controllers/adminProductController');
 const categoryController = require('../controllers/categoryController');
+const adminVendorRoutes = require('./adminVendorRoutes');
 
 
 // Admin login page and submission
@@ -58,4 +59,7 @@ router.get('/admin/order-requests', requireAdmin, adminController.orderRequests)
 router.post('/admin/order-requests/:id/review', requireAdmin, adminController.reviewOrderRequest);
 
 
+router.use(adminVendorRoutes);
+
 module.exports = router;
+

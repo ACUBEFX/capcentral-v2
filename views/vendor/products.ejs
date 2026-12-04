@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Products | Vendor Dashboard</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #202b36;
+        }
+
+        header {
+            background: #101820;
+            color: white;
+            padding: 18px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 18px;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+
+        .button {
+            display: inline-block;
+            border: 0;
+            border-radius: 6px;
+            padding: 11px 16px;
+            background: #176b55;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .button:hover { opacity: .88; }
+
+        .button.secondary { background: #526170; }
+        .button.danger { background: #b83232; }
+        .button.warning { background: #a66b10; }
+
+        .table-wrap {
+            background: white;
+            border-radius: 10px;
+            overflow-x: auto;
+            box-shadow: 0 2px 12px rgba(0,0,0,.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #e9edf1;
+        }
+
+        th {
+            background: #eef2f5;
+            font-size: 13px;
+        }
+
+        td { font-size: 14px; }
+
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .active { background: #d9f3e5; color: #176b40; }
+        .inactive { background: #fce1e1; color: #a32626; }
+
+        .actions {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .actions .button {
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 45px 15px;
+            color: #687582;
+        }
+
+        form { margin: 0; }
+
+        @media(max-width:600px) {
+            main { margin-top: 20px; }
+            .toolbar { align-items: stretch; }
+            .toolbar .button { text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <strong><%= vendor.business_name %> — Vendor Portal</strong>
+    <a href="/vendor/dashboard">Back to Dashboard</a>
+</header>
+
+<main>
+    <div class="toolbar">
+        <div>
+            <h2>Product Management</h2>
+            <p>Manage products in your assigned categories.</p>
+        </div>
+
+        <a href="/vendor/products/add" class="button">
+            + Add New Product
+        </a>
+    </div>
+
+    <div class="table-wrap">
+        <% if (!products || products.length === 0) { %>
+
+            <div class="empty">
+                <h3>No products yet</h3>
+                <p>Add your first product to get started.</p>
+                <a href="/vendor/products/add" class="button">
+                    Add Product
+                </a>
+            </div>
+
+        <% } else { %>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Code</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <% products.forEach(product => { %>
+                        <tr>
+                            <td>
+                                <strong><%= product.name %></strong>
+
+                                <% if (product.cap_type) { %>
+                                    <br>
+                                    <small><%= product.cap_type %></small>
+                                <% } %>
+
+                                <% if (product.variants && product.variants.length) { %>
+                                    <br>
+                                    <small>
+                                        <%= product.variants.length %> variants
+                                    </small>
+                                <% } %>
+                            </td>
+
+                            <td><%= product.product_code %></td>
+                            <td><%= product.category %></td>
+
+                            <td>
+                                ₦<%= Number(product.price).toLocaleString('en-NG', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2
+                                }) %>
+                            </td>
+
+                            <td><%= product.stock_quantity %></td>
+
+                            <td>
+                                <% if (Number(product.is_active) === 1) { %>
+                                    <span class="status active">Active</span>
+                                <% } else { %>
+                                    <span class="status inactive">Inactive</span>
+                                <% } %>
+                            </td>
+
+                            <td>
+                                <div class="actions">
+                                    <a
+                                        href="/vendor/products/<%= product.id %>/edit"
+                                        class="button secondary">
+                                        Edit
+                                    </a>
+
+                                    <form
+                                        method="POST"
+                                        action="/vendor/products/<%= product.id %>/toggle">
+
+                                        <input
+                                            type="hidden"
+                                            name="_csrf"
+                                            value="<%= csrfToken %>">
+
+                                        <button
+                                            type="submit"
+                                            class="button <%= Number(product.is_active) === 1 ? 'danger' : 'warning' %>">
+
+                                            <%= Number(product.is_active) === 1
+                                                ? 'Deactivate'
+                                                : 'Activate' %>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+
+        <% } %>
+    </div>
+</main>
+
+</body>
+</html>

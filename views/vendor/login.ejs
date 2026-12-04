@@ -1,0 +1,117 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>Vendor Login | CapCentral</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+        }
+        .card {
+            width: 100%;
+            max-width: 430px;
+            padding: 35px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 8px 30px rgba(0,0,0,.08);
+        }
+        h1 { margin: 0 0 8px; color: #111827; }
+        .subtitle { color: #6b7280; margin-bottom: 28px; }
+        label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: bold;
+            color: #374151;
+        }
+        input {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            margin-top: 25px;
+            padding: 14px;
+            border: 0;
+            border-radius: 7px;
+            background: #111827;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .message {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 7px;
+            background: #fef2f2;
+            color: #991b1b;
+        }
+        .notice {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 7px;
+            background: #eff6ff;
+            color: #1e40af;
+        }
+        a {
+            display: block;
+            margin-top: 22px;
+            text-align: center;
+            color: #4b5563;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <h1>CapCentral</h1>
+        <p class="subtitle">Vendor Portal</p>
+
+        <% if (error) { %>
+            <div class="message" role="alert"><%= error %></div>
+        <% } %>
+
+        <% if (notice) { %>
+            <div class="notice"><%= notice %></div>
+        <% } %>
+
+        <form action="/vendor/login" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <label for="email">Vendor Email</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                autocomplete="username"
+                required
+            >
+
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                required
+            >
+
+            <button type="submit">Sign In to Vendor Portal</button>
+        </form>
+
+        <a href="/login">Return to customer login</a>
+    </main>
+</body>
+</html>

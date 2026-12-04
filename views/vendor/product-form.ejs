@@ -1,0 +1,598 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title><%= product ? 'Edit Product' : 'Add Product' %> | Vendor Portal</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px 15px;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #202b36;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 28px;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.06);
+        }
+
+        h2 { margin-top: 0; }
+
+        .field { margin-bottom: 19px; }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ccd3da;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        input[type="file"] {
+            background: #f8fafb;
+        }
+
+        input:disabled {
+            background: #edf0f2;
+            color: #65717d;
+            cursor: not-allowed;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .variant {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            padding: 14px;
+            background: #f5f7f9;
+            margin-bottom: 10px;
+            border-radius: 6px;
+        }
+
+        .variant label { font-size: 12px; }
+
+        .button {
+            display: inline-block;
+            border: 0;
+            padding: 12px 18px;
+            border-radius: 5px;
+            background: #176b55;
+            color: white;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .secondary { background: #526170; }
+
+        .hint {
+            font-size: 12px;
+            color: #687582;
+            margin-top: 5px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+
+        #variantSection {
+            display: none;
+            margin-top: 25px;
+        }
+
+        .current-image {
+            margin: 12px 0;
+            padding: 12px;
+            background: #f5f7f9;
+            border-radius: 6px;
+        }
+
+        .current-image img {
+            display: block;
+            max-width: 200px;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 5px;
+        }
+
+        .image-preview {
+            display: none;
+            margin-top: 12px;
+        }
+
+        .image-preview img {
+            max-width: 200px;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 5px;
+        }
+
+        .error-message {
+            display: none;
+            color: #b42318;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        @media(max-width:600px) {
+            .container { padding: 18px; }
+            .variant { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h2><%= product ? 'Edit Product' : 'Add New Product' %></h2>
+
+    <p>Only categories assigned to your vendor account are available.</p>
+
+    <form
+        id="productForm"
+        enctype="multipart/form-data"
+        method="POST"
+        action="<%= product
+            ? '/vendor/products/' + product.id + '/edit'
+            : '/vendor/products/add' %>">
+
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="field">
+            <label for="product_code">Product Code *</label>
+
+            <input
+                id="product_code"
+                name="product_code"
+                maxlength="100"
+                required
+                <%= product ? 'readonly' : '' %>
+                value="<%= product ? product.product_code : '' %>">
+
+            <% if (product) { %>
+                <p class="hint">
+                    Product code cannot be changed because it is linked to inventory history.
+                </p>
+            <% } %>
+        </div>
+
+        <div class="field">
+            <label for="name">Product Name *</label>
+
+            <input
+                id="name"
+                name="name"
+                maxlength="255"
+                required
+                value="<%= product ? product.name : '' %>">
+        </div>
+
+        <div class="field">
+            <label for="category">Category *</label>
+
+            <select
+                id="category"
+                name="category"
+                required
+                <%= product ? 'disabled' : '' %>>
+
+                <option value="">Select category</option>
+
+                <% categories.forEach(category => { %>
+                    <option
+                        value="<%= category.name %>"
+                        data-template="<%= category.template %>"
+                        data-sizes="<%= JSON.stringify(
+                            typeof category.sizes === 'string'
+                                ? JSON.parse(category.sizes || '[]')
+                                : category.sizes || []
+                        ) %>"
+                        <%= product && product.category === category.name ? 'selected' : '' %>>
+                        <%= category.name %>
+                    </option>
+                <% }) %>
+            </select>
+
+            <% if (product) { %>
+                <input
+                    type="hidden"
+                    name="category"
+                    value="<%= product.category %>">
+
+                <p class="hint">
+                    Product category cannot be changed after creation.
+                </p>
+            <% } %>
+        </div>
+
+        <div class="field" id="capTypeSection" style="display:none">
+            <label for="cap_type">Cap Type *</label>
+
+            <select id="cap_type" name="cap_type">
+                <option value="">Select cap type</option>
+
+                <% [
+                    'Zanna Bukar',
+                    'Bongol',
+                    'Atiku',
+                    'Tinubu/Fila',
+                    'Miyaram',
+                    'Kindea',
+                    'Tangaran',
+                    'Tonak'
+                ].forEach(type => { %>
+                    <option
+                        value="<%= type %>"
+                        <%= product && product.cap_type === type ? 'selected' : '' %>>
+                        <%= type %>
+                    </option>
+                <% }) %>
+            </select>
+        </div>
+
+        <div id="standardFields">
+
+            <div class="field" id="priceSection">
+                <label for="price">Product Price (₦) *</label>
+
+                <input
+                    type="number"
+                    id="price"
+                    name="price"
+                    min="0"
+                    step="0.01"
+                    value="<%= product ? product.price : '' %>">
+            </div>
+
+            <div class="field" id="stockSection">
+                <label for="stock_quantity">Stock Quantity *</label>
+
+                <input
+                    type="number"
+                    id="stock_quantity"
+                    name="stock_quantity"
+                    min="0"
+                    step="1"
+                    value="<%= product ? product.stock_quantity : 10 %>">
+            </div>
+
+        </div>
+
+        <div id="variantSection">
+
+            <h3>Product Sizes and Inventory</h3>
+
+            <p class="hint">
+                Enter a price and stock quantity for each required size.
+            </p>
+
+            <div id="variantRows"></div>
+
+        </div>
+
+        <!-- Product image upload -->
+        <div class="field">
+
+            <label for="product_image">Product Image</label>
+
+            <% if (product && product.image_url) { %>
+                <div class="current-image">
+
+                    <p><strong>Current product image</strong></p>
+
+                    <img
+                        src="<%= product.image_url %>"
+                        alt="Current product image">
+
+                    <p class="hint">
+                        Select a new image below to replace this image.
+                        Leave empty to keep the current image.
+                    </p>
+
+                </div>
+            <% } %>
+
+            <input
+                type="file"
+                id="product_image"
+                name="product_image"
+                accept="image/jpeg,image/png,image/webp">
+
+            <p class="hint">
+                Accepted formats: JPG, PNG and WebP. Maximum size: 5 MB.
+            </p>
+
+            <div class="image-preview" id="imagePreview">
+                <p><strong>New image preview</strong></p>
+                <img id="previewImage" alt="Selected product image">
+            </div>
+
+            <p class="error-message" id="imageError">
+                Please select a valid JPG, PNG or WebP image under 5 MB.
+            </p>
+
+        </div>
+
+        <div class="field">
+
+            <label for="description">Product Description</label>
+
+            <textarea
+                id="description"
+                name="description"><%= product && product.description ? product.description : '' %></textarea>
+
+        </div>
+
+        <div class="actions">
+
+            <button type="submit" class="button">
+                <%= product ? 'Save Changes' : 'Create Product' %>
+            </button>
+
+            <a href="/vendor/products" class="button secondary">
+                Cancel
+            </a>
+
+        </div>
+
+    </form>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById('productForm');
+
+    const categorySelect = document.getElementById('category');
+    const capSection = document.getElementById('capTypeSection');
+    const capType = document.getElementById('cap_type');
+
+    const variantSection = document.getElementById('variantSection');
+    const variantRows = document.getElementById('variantRows');
+
+    const standardFields = document.getElementById('standardFields');
+    const priceInput = document.getElementById('price');
+    const stockInput = document.getElementById('stock_quantity');
+
+    const imageInput = document.getElementById('product_image');
+    const imagePreview = document.getElementById('imagePreview');
+    const previewImage = document.getElementById('previewImage');
+    const imageError = document.getElementById('imageError');
+
+    const existingVariants = <%- JSON.stringify(
+        (variants || []).map(v => ({
+            size: v.size,
+            price: Number(v.price),
+            stock: Number(v.stock_quantity ?? v.stock),
+            active: Number(v.is_active ?? v.active)
+        }))
+    ) %>;
+
+    const isEdit = <%= product ? 'true' : 'false' %>;
+
+    const capSizes = {
+        normal: [
+            '22',
+            '22\u00BD',
+            '23',
+            '23\u2153',
+            '24\u00BD',
+            '25'
+        ],
+        tonak: ['50', '51', '52', '53', '54', '55']
+    };
+
+    let previewUrl = null;
+
+    function getSizes() {
+        const option = categorySelect.selectedOptions[0];
+
+        if (!option || !option.value) {
+            return [];
+        }
+
+        if (option.value.toLowerCase() === 'caps') {
+            return capType.value === 'Tonak'
+                ? capSizes.tonak
+                : capSizes.normal;
+        }
+
+        if (option.dataset.template === 'size-select') {
+            try {
+                return JSON.parse(option.dataset.sizes || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        return [];
+    }
+
+    function renderVariants() {
+        const sizes = getSizes();
+
+        const isCaps =
+            categorySelect.value.toLowerCase() === 'caps';
+
+        capSection.style.display = isCaps ? 'block' : 'none';
+        capType.required = isCaps;
+
+        if (!isCaps) {
+            capType.value = '';
+        }
+
+        if (!sizes.length) {
+            variantSection.style.display = 'none';
+            standardFields.style.display = 'block';
+
+            priceInput.required = true;
+            stockInput.required = true;
+
+            variantRows.innerHTML = '';
+            return;
+        }
+
+        variantSection.style.display = 'block';
+        standardFields.style.display = 'none';
+
+        priceInput.required = false;
+        stockInput.required = false;
+
+        variantRows.innerHTML = '';
+
+        sizes.forEach(size => {
+            const existing = existingVariants.find(
+                variant => variant.size === size
+            );
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'variant';
+
+            const sizeLabel = document.createElement('div');
+
+            const sizeHeading = document.createElement('strong');
+            sizeHeading.textContent = 'Size: ' + size;
+
+            sizeLabel.appendChild(sizeHeading);
+
+            const priceField = document.createElement('div');
+
+            const priceLabel = document.createElement('label');
+            priceLabel.textContent = 'Price (₦)';
+
+            const price = document.createElement('input');
+            price.type = 'number';
+            price.name = 'variant_price[]';
+            price.min = '0';
+            price.step = '0.01';
+            price.required = true;
+            price.value = existing
+                ? existing.price
+                : '';
+
+            priceLabel.appendChild(price);
+            priceField.appendChild(priceLabel);
+
+            const stockField = document.createElement('div');
+
+            const stockLabel = document.createElement('label');
+            stockLabel.textContent = 'Stock quantity';
+
+            const stock = document.createElement('input');
+            stock.type = 'number';
+            stock.name = 'variant_stock[]';
+            stock.min = '0';
+            stock.step = '1';
+            stock.required = true;
+            stock.value = existing
+                ? existing.stock
+                : '0';
+
+            stockLabel.appendChild(stock);
+            stockField.appendChild(stockLabel);
+
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'variant_size[]';
+            hidden.value = size;
+
+            wrapper.appendChild(sizeLabel);
+            wrapper.appendChild(priceField);
+            wrapper.appendChild(stockField);
+            wrapper.appendChild(hidden);
+
+            variantRows.appendChild(wrapper);
+        });
+    }
+
+    imageInput.addEventListener('change', function () {
+        imageError.style.display = 'none';
+        imagePreview.style.display = 'none';
+
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        const file = this.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        const allowedTypes = [
+            'image/jpeg',
+            'image/png',
+            'image/webp'
+        ];
+
+        if (
+            !allowedTypes.includes(file.type) ||
+            file.size > 5 * 1024 * 1024
+        ) {
+            this.value = '';
+            imageError.style.display = 'block';
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+
+        previewImage.src = previewUrl;
+        imagePreview.style.display = 'block';
+    });
+
+    form.addEventListener('submit', function (event) {
+        const file = imageInput.files[0];
+
+        if (file) {
+            const allowedTypes = [
+                'image/jpeg',
+                'image/png',
+                'image/webp'
+            ];
+
+            if (
+                !allowedTypes.includes(file.type) ||
+                file.size > 5 * 1024 * 1024
+            ) {
+                event.preventDefault();
+                imageError.style.display = 'block';
+                imageInput.focus();
+            }
+        }
+    });
+
+    categorySelect.addEventListener('change', renderVariants);
+    capType.addEventListener('change', renderVariants);
+
+    renderVariants();
+
+})();
+</script>
+
+</body>
+</html>

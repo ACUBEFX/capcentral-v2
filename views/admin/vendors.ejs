@@ -1,0 +1,258 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vendor Management | CapCentral Admin</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #f3f4f6;
+            color: #111827;
+            font-family: Arial, sans-serif;
+        }
+        main {
+            width: min(1100px, calc(100% - 30px));
+            margin: 30px auto;
+        }
+        .panel {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 22px;
+        }
+        h1 { margin-top: 0; }
+        h2 { font-size: 19px; margin-top: 0; }
+        .muted { color: #6b7280; font-size: 13px; line-height: 1.5; }
+        label {
+            display: block;
+            margin: 14px 0 7px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            font: inherit;
+            background: white;
+        }
+        select[multiple] { min-height: 115px; }
+        textarea { min-height: 75px; resize: vertical; }
+        button {
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 7px;
+            background: #111827;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover { background: #374151; }
+        .primary { margin-top: 18px; }
+        .notice {
+            padding: 13px;
+            margin-bottom: 18px;
+            border-radius: 7px;
+            background: #dcfce7;
+            color: #166534;
+        }
+        .vendor {
+            padding: 20px 0;
+            border-top: 1px solid #e5e7eb;
+        }
+        .vendor:first-of-type { border-top: 0; }
+        .vendor-heading {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .vendor-heading h3 { margin: 0; }
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            background: #f3f4f6;
+            font-size: 12px;
+            text-transform: capitalize;
+        }
+        .approved { background: #dcfce7; color: #166534; }
+        .pending { background: #fef3c7; color: #92400e; }
+        .suspended, .rejected { background: #fee2e2; color: #991b1b; }
+        .vendor-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .actions form { flex: 1; min-width: 180px; }
+        .actions label { margin-top: 0; }
+        .danger { background: #991b1b; }
+        .back { color: #374151; text-decoration: none; }
+        .empty { padding: 20px 0; color: #6b7280; }
+        @media(max-width: 600px) {
+            main { width: calc(100% - 20px); margin: 15px auto; }
+            .panel { padding: 16px; }
+            .vendor-grid { grid-template-columns: 1fr; }
+            .actions { display: block; }
+            .actions form { margin-top: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <p><a class="back" href="/admin">← Back to admin dashboard</a></p>
+        <h1>Vendor Management</h1>
+        <p class="muted">
+            Create vendor accounts, assign product categories and control vendor approval.
+        </p>
+
+        <% if (notice) { %>
+            <div class="notice"><%= notice %></div>
+        <% } %>
+
+        <section class="panel">
+            <h2>Create a vendor account</h2>
+            <p class="muted">
+                New accounts are created as pending. Vendors cannot access their dashboard
+                until you approve them.
+            </p>
+
+            <form action="/admin/vendors" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="vendor-grid">
+                    <div>
+                        <label for="username">Vendor username</label>
+                        <input id="username" name="username" maxlength="255" required>
+                    </div>
+                    <div>
+                        <label for="email">Vendor email</label>
+                        <input id="email" name="email" type="email" maxlength="255" required>
+                    </div>
+                    <div>
+                        <label for="business_name">Business name</label>
+                        <input id="business_name" name="business_name" maxlength="255" required>
+                    </div>
+                    <div>
+                        <label for="password">Temporary password</label>
+                        <input
+                            id="password"
+                            name="password"
+                            type="password"
+                            minlength="12"
+                            maxlength="128"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <label for="business_description">Business description</label>
+                <textarea id="business_description" name="business_description"
+                    maxlength="10000"></textarea>
+
+                <label for="create_categories">Assign categories</label>
+                <select id="create_categories" name="category_ids" multiple>
+                    <% categories.forEach(category => { %>
+                        <option value="<%= category.id %>"><%= category.name %></option>
+                    <% }) %>
+                </select>
+                <p class="muted">On a computer, hold Ctrl to select multiple categories. On a phone, use the multi-select control.</p>
+
+                <button class="primary" type="submit">Create Vendor</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <h2>Existing vendors (<%= vendors.length %>)</h2>
+
+            <% if (!vendors.length) { %>
+                <div class="empty">No vendor accounts have been created yet.</div>
+            <% } %>
+
+            <% vendors.forEach(vendor => { %>
+                <article class="vendor">
+                    <div class="vendor-heading">
+                        <h3><%= vendor.business_name %></h3>
+                        <span class="status <%= vendor.status %>">
+                            <%= vendor.status %>
+                        </span>
+                    </div>
+
+                    <p class="muted">
+                        Account: <%= vendor.username %> · <%= vendor.email %><br>
+                        User ID: <%= vendor.user_id %> · Vendor ID: <%= vendor.vendor_id %><br>
+                        Account: <%= Number(vendor.is_active) === 1 ? 'Active' : 'Inactive' %><br>
+                        Assigned categories: <%= vendor.assigned_categories || 'None' %>
+                    </p>
+
+                    <form action="/admin/vendors/<%= vendor.vendor_id %>/edit" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                        <div class="vendor-grid">
+                            <div>
+                                <label>Business name</label>
+                                <input name="business_name"
+                                    value="<%= vendor.business_name %>"
+                                    maxlength="255" required>
+                            </div>
+                            <div>
+                                <label>Business description</label>
+                                <textarea name="business_description"
+                                    maxlength="10000"><%= vendor.business_description || '' %></textarea>
+                            </div>
+                        </div>
+
+                        <label>Assigned categories</label>
+                        <select name="category_ids" multiple>
+                            <% 
+                                const assignedIds = String(vendor.assigned_category_ids || '')
+                                    .split(',')
+                                    .filter(Boolean);
+                            %>
+                            <% categories.forEach(category => { %>
+                                <option value="<%= category.id %>"
+                                    <%= assignedIds.includes(String(category.id)) ? 'selected' : '' %>>
+                                    <%= category.name %>
+                                </option>
+                            <% }) %>
+                        </select>
+
+                        <button class="primary" type="submit">Save Vendor Details</button>
+                    </form>
+
+                    <div class="actions">
+                        <form action="/admin/vendors/<%= vendor.vendor_id %>/status"
+                            method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <label>Account status</label>
+                            <select name="status">
+                                <option value="pending" <%= vendor.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                                <option value="approved" <%= vendor.status === 'approved' ? 'selected' : '' %>>Approved</option>
+                                <option value="rejected" <%= vendor.status === 'rejected' ? 'selected' : '' %>>Rejected</option>
+                                <option value="suspended" <%= vendor.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+                            </select>
+                            <label>Rejection reason (if rejecting)</label>
+                            <input name="rejection_reason" maxlength="2000"
+                                placeholder="Optional reason">
+                            <button class="primary" type="submit">Update Status</button>
+                        </form>
+                    </div>
+                </article>
+            <% }) %>
+        </section>
+    </main>
+</body>
+</html>
