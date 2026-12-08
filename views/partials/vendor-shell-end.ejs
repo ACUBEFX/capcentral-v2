@@ -1,0 +1,43 @@
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const navigation = document.getElementById('vendor-navigation');
+    const toggle = document.getElementById('vendor-menu-toggle');
+
+    if (!navigation || !toggle) return;
+
+    function closeNavigation() {
+        navigation.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', 'Open navigation');
+    }
+
+    toggle.addEventListener('click', function () {
+        const isOpen = navigation.classList.toggle('is-open');
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        toggle.setAttribute(
+            'aria-label',
+            isOpen ? 'Close navigation' : 'Open navigation'
+        );
+    });
+
+    navigation.addEventListener('click', function (event) {
+        if (event.target.closest('a')) closeNavigation();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeNavigation();
+    });
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth > 760) closeNavigation();
+    });
+})();
+</script>
+
+<script src="/csrf-client.js" defer></script>
+</body>
+</html>

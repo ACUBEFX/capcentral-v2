@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/startServer.test.js test/sessionSecurity.test.js test/csrfProtection.test.js test/frontendReliability.test.js test/paymentInitializationRecovery.test.js test/paymentWorkflowReliability.test.js",
+    "test": "node --test test/startServer.test.js test/sessionSecurity.test.js test/csrfProtection.test.js test/frontendReliability.test.js test/paymentInitializationRecovery.test.js test/paymentWorkflowReliability.test.js test/vendorTransferService.test.js test/vendorTransferWebhook.test.js test/adminVendorTransferController.test.js test/adminVendorTransferInitiation.test.js test/adminVendorTransferVerification.test.js test/adminVendorTransferFinalization.test.js test/adminVendorPayoutController.test.js",
     "start": "node app.js",
     "dev": "nodemon app.js"
   },

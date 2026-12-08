@@ -4,10 +4,41 @@
 const bcrypt = require('bcryptjs');
 const db = require('../models/database');
 
+const {
+    decryptAccountNumber
+} = require('../utils/vendorBankEncryption');
+
+const {
+    createTransferRecipient
+} = require('../services/paystackTransferRecipient');
+
 function validId(value) {
     const id = Number(value);
 
     return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+async function ensurePaystackRecipient(account) {
+    if (account.paystack_recipient_code) {
+        return account.paystack_recipient_code;
+    }
+
+    const accountNumber = decryptAccountNumber(
+        account.encrypted_account_number,
+        account.encryption_iv,
+        account.encryption_auth_tag
+    );
+
+    try {
+        return await createTransferRecipient({
+            accountName: account.account_name,
+            accountNumber,
+            bankCode: account.bank_code
+        });
+    } finally {
+        // Release the plaintext reference as soon as possible.
+        // JavaScript strings cannot be securely zeroed.
+    }
 }
 
 function categoryIdsFrom(body) {
@@ -525,5 +556,473 @@ exports.updateVendorStatus = async (req, res) => {
         return res.status(500).send(
             'Unable to update vendor status.'
         );
+    }
+};
+
+
+
+
+/**
+ * List vendor bank accounts for admin review.
+ * Never retrieve or display encrypted account numbers.
+ */
+exports.listBankAccounts = async (req, res) => {
+    try {
+        const [accounts] = await db.promise().query(`
+            SELECT
+                ba.id,
+                ba.vendor_id,
+                ba.bank_name,
+                ba.bank_code,
+                ba.account_name,
+                ba.account_last4,
+                ba.verification_status,
+                ba.is_primary,
+                ba.paystack_recipient_code,
+                ba.rejection_reason,
+                ba.created_at,
+                ba.reviewed_at,
+                v.business_name,
+                v.status AS vendor_status,
+                s.username,
+                s.email,
+                reviewer.username AS reviewer_username
+
+            FROM vendor_bank_accounts ba
+
+            INNER JOIN vendors v
+                ON v.id = ba.vendor_id
+
+            INNER JOIN signup s
+                ON s.id = v.user_id
+
+            LEFT JOIN signup reviewer
+                ON reviewer.id = ba.reviewed_by
+
+            ORDER BY
+                CASE ba.verification_status
+                    WHEN 'pending' THEN 0
+                    WHEN 'verified' THEN 1
+                    ELSE 2
+                END,
+                ba.created_at DESC,
+                ba.id DESC
+        `);
+
+        return res.render('admin/vendor-bank-accounts', {
+            admin: req.admin,
+            accounts,
+            message: req.query.message || null,
+            error: req.query.error || null
+        });
+
+    } catch (error) {
+        console.error('Admin bank account list error:', error);
+
+        return res.status(500).send(
+            'Unable to load vendor bank accounts.'
+        );
+    }
+};
+
+
+/**
+ * Approve a pending vendor bank account.
+ */
+
+/**
+ * Approve a pending vendor bank account and create its Paystack recipient.
+ */
+exports.approveBankAccount = async (req, res) => {
+    const accountId = validId(req.params.id);
+
+    if (!accountId) {
+        return res.status(400).send('Invalid bank account.');
+    }
+
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await db.promise().getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [accounts] = await connection.execute(
+            `SELECT
+                ba.id,
+                ba.vendor_id,
+                ba.bank_code,
+                ba.account_name,
+                ba.encrypted_account_number,
+                ba.encryption_iv,
+                ba.encryption_auth_tag,
+                ba.paystack_recipient_code,
+                ba.verification_status,
+                ba.is_primary,
+                v.status AS vendor_status
+             FROM vendor_bank_accounts ba
+             INNER JOIN vendors v ON v.id = ba.vendor_id
+             WHERE ba.id = ?
+             FOR UPDATE`,
+            [accountId]
+        );
+
+        if (!accounts.length) {
+            throw new Error('Bank account not found.');
+        }
+
+        const account = accounts[0];
+
+        if (account.verification_status !== 'pending') {
+            throw new Error(
+                'Only pending bank accounts can be approved.'
+            );
+        }
+
+        if (account.vendor_status !== 'approved') {
+            throw new Error(
+                'The vendor must be approved before approving their bank account.'
+            );
+        }
+
+        const [otherPrimary] = await connection.execute(
+            `SELECT id
+             FROM vendor_bank_accounts
+             WHERE vendor_id = ?
+               AND is_primary = 1
+               AND id <> ?
+             LIMIT 1
+             FOR UPDATE`,
+            [account.vendor_id, accountId]
+        );
+
+        if (otherPrimary.length) {
+            throw new Error(
+                'Another primary bank account already exists for this vendor.'
+            );
+        }
+
+        // Create or reuse the Paystack recipient before approval.
+        const recipientCode = await ensurePaystackRecipient(account);
+
+        await connection.execute(
+            `UPDATE vendor_bank_accounts
+             SET verification_status = 'verified',
+                 is_primary = 1,
+                 paystack_recipient_code = ?,
+                 reviewed_by = ?,
+                 reviewed_at = NOW(),
+                 rejection_reason = NULL
+             WHERE id = ?
+               AND verification_status = 'pending'`,
+            [recipientCode, req.admin.id, accountId]
+        );
+
+        await connection.execute(
+            `INSERT INTO vendor_audit_logs (
+                vendor_id,
+                actor_user_id,
+                actor_role,
+                action,
+                entity_type,
+                entity_id,
+                details,
+                ip_address
+            ) VALUES (
+                ?, ?, 'admin', 'bank_account_approved',
+                'vendor_bank_account', ?, ?, ?
+            )`,
+            [
+                account.vendor_id,
+                req.admin.id,
+                String(accountId),
+                JSON.stringify({
+                    previous_status: 'pending',
+                    new_status: 'verified',
+                    paystack_recipient_created: true
+                }),
+                req.ip || null
+            ]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?message=' +
+            encodeURIComponent(
+                'Bank account approved and Paystack recipient saved successfully.'
+            )
+        );
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback().catch(() => {});
+        }
+
+        console.error('Approve vendor bank account error:', error.message);
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?error=' +
+            encodeURIComponent(
+                error.message || 'Unable to approve bank account.'
+            )
+        );
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+
+
+/**
+ * Create or retrieve a Paystack recipient for an approved bank account.
+ */
+exports.createBankAccountRecipient = async (req, res) => {
+    const accountId = validId(req.params.id);
+
+    if (!accountId) {
+        return res.status(400).send('Invalid bank account.');
+    }
+
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await db.promise().getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [accounts] = await connection.execute(
+            `SELECT
+                ba.id,
+                ba.vendor_id,
+                ba.bank_code,
+                ba.account_name,
+                ba.encrypted_account_number,
+                ba.encryption_iv,
+                ba.encryption_auth_tag,
+                ba.paystack_recipient_code,
+                ba.verification_status,
+                v.status AS vendor_status
+             FROM vendor_bank_accounts ba
+             INNER JOIN vendors v ON v.id = ba.vendor_id
+             WHERE ba.id = ?
+             FOR UPDATE`,
+            [accountId]
+        );
+
+        if (!accounts.length) {
+            throw new Error('Bank account not found.');
+        }
+
+        const account = accounts[0];
+
+        if (account.verification_status !== 'verified') {
+            throw new Error(
+                'Only verified bank accounts can have transfer recipients.'
+            );
+        }
+
+        if (account.vendor_status !== 'approved') {
+            throw new Error('Vendor is not approved.');
+        }
+
+        const recipientCode = await ensurePaystackRecipient(account);
+
+        await connection.execute(
+            `UPDATE vendor_bank_accounts
+             SET paystack_recipient_code = ?
+             WHERE id = ?
+               AND verification_status = 'verified'`,
+            [recipientCode, accountId]
+        );
+
+        await connection.execute(
+            `INSERT INTO vendor_audit_logs (
+                vendor_id,
+                actor_user_id,
+                actor_role,
+                action,
+                entity_type,
+                entity_id,
+                details,
+                ip_address
+            ) VALUES (
+                ?, ?, 'admin', 'bank_transfer_recipient_saved',
+                'vendor_bank_account', ?, ?, ?
+            )`,
+            [
+                account.vendor_id,
+                req.admin.id,
+                String(accountId),
+                JSON.stringify({
+                    recipient_saved: true
+                }),
+                req.ip || null
+            ]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?message=' +
+            encodeURIComponent(
+                'Paystack transfer recipient saved successfully.'
+            )
+        );
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback().catch(() => {});
+        }
+
+        console.error(
+            'Create vendor Paystack recipient error:',
+            error.message
+        );
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?error=' +
+            encodeURIComponent(
+                error.message || 'Unable to create transfer recipient.'
+            )
+        );
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+/**
+ * Reject a pending vendor bank account.
+ * Clear its primary flag so the vendor can submit replacement details.
+ */
+exports.rejectBankAccount = async (req, res) => {
+    const accountId = validId(req.params.id);
+
+    const rejectionReason = String(
+        req.body.rejection_reason || ''
+    ).trim();
+
+    if (!accountId) {
+        return res.status(400).send('Invalid bank account.');
+    }
+
+    if (
+        !rejectionReason ||
+        rejectionReason.length > 2000
+    ) {
+        return res.status(400).send(
+            'Enter a rejection reason of no more than 2000 characters.'
+        );
+    }
+
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await db.promise().getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [accounts] = await connection.execute(
+            `SELECT
+                id,
+                vendor_id,
+                verification_status,
+                is_primary
+             FROM vendor_bank_accounts
+             WHERE id = ?
+             FOR UPDATE`,
+            [accountId]
+        );
+
+        if (!accounts.length) {
+            throw new Error('Bank account not found.');
+        }
+
+        const account = accounts[0];
+
+        if (account.verification_status !== 'pending') {
+            throw new Error(
+                'Only pending bank accounts can be rejected.'
+            );
+        }
+
+        await connection.execute(
+            `UPDATE vendor_bank_accounts
+             SET verification_status = 'rejected',
+                 is_primary = 0,
+                 reviewed_by = ?,
+                 reviewed_at = NOW(),
+                 rejection_reason = ?
+             WHERE id = ?
+               AND verification_status = 'pending'`,
+            [
+                req.admin.id,
+                rejectionReason,
+                accountId
+            ]
+        );
+
+        await connection.execute(
+            `INSERT INTO vendor_audit_logs (
+                vendor_id,
+                actor_user_id,
+                actor_role,
+                action,
+                entity_type,
+                entity_id,
+                details,
+                ip_address
+            ) VALUES (
+                ?, ?, 'admin', 'bank_account_rejected',
+                'vendor_bank_account', ?, ?, ?
+            )`,
+            [
+                account.vendor_id,
+                req.admin.id,
+                String(accountId),
+                JSON.stringify({
+                    previous_status: 'pending',
+                    new_status: 'rejected',
+                    rejection_reason: rejectionReason,
+                    primary_flag_cleared: true
+                }),
+                req.ip || null
+            ]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?message=' +
+            encodeURIComponent(
+                'Bank account rejected. The vendor can now submit replacement details.'
+            )
+        );
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback().catch(() => {});
+        }
+
+        console.error('Reject vendor bank account error:', error);
+
+        return res.redirect(
+            '/admin/vendor-bank-accounts?error=' +
+            encodeURIComponent(error.message || 'Unable to reject bank account.')
+        );
+
+    } finally {
+        if (connection) connection.release();
     }
 };

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title><%= vendorPageTitle %> | CapCentral Vendor</title>
+    <link rel="stylesheet" href="/design-system.css">
+    <link rel="stylesheet" href="/vendor-portal.css">
+</head>
+<body class="vendor-portal-page">
+
+<div class="vendor-portal-layout">
+
+    <header class="vendor-header">
+        <div class="vendor-header-top">
+            <a class="vendor-brand" href="/vendor/dashboard">
+                <span class="vendor-brand-mark">CC</span>
+                <span class="vendor-brand-text">
+                    <strong>CapCentral</strong>
+                    <small>Vendor Portal</small>
+                </span>
+            </a>
+
+            <div class="vendor-header-account">
+                <span class="vendor-business-name">
+                    <%= vendor.business_name %>
+                </span>
+
+                <form class="vendor-logout"
+                      action="/vendor/logout"
+                      method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit">Log out</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="vendor-nav-row">
+            <button type="button"
+                    class="vendor-menu-toggle"
+                    id="vendor-menu-toggle"
+                    aria-label="Open navigation"
+                    aria-expanded="false"
+                    aria-controls="vendor-navigation">
+                &#9776; <span>Menu</span>
+            </button>
+
+            <nav class="vendor-navigation"
+                 id="vendor-navigation"
+                 aria-label="Vendor navigation">
+
+                <a href="/vendor/dashboard"
+                   class="<%= vendorActivePage === 'dashboard' ? 'active' : '' %>">
+                    Dashboard
+                </a>
+
+                <a href="/vendor/products"
+                   class="<%= vendorActivePage === 'products' ? 'active' : '' %>">
+                    Products
+                </a>
+
+                <a href="/vendor/orders"
+                   class="<%= vendorActivePage === 'orders' ? 'active' : '' %>">
+                    Orders
+                </a>
+
+                <a href="/vendor/bank-details"
+                   class="<%= vendorActivePage === 'bank-details' ? 'active' : '' %>">
+                    Bank Details
+                </a>
+
+                <a href="/vendor/payouts"
+                   class="<%= vendorActivePage === 'payouts' ? 'active' : '' %>">
+                    Payout History
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="vendor-portal-main">
+        <div class="vendor-page-content">

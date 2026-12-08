@@ -1,0 +1,137 @@
+<%- include('../partials/vendor-shell-start', {
+    vendor: vendor,
+    csrfToken: csrfToken,
+    vendorPageTitle: 'Payout History',
+    vendorActivePage: 'payouts'
+}) %>
+
+<main class="vendor-content-page vendor-payouts-page">
+        
+
+        <h1>My Payouts</h1>
+        <p>View your available earnings and track payout requests.</p>
+
+        <% if (notice) { %>
+            <div class="notice"><%= notice %></div>
+        <% } %>
+
+        <% if (error) { %>
+            <div class="error"><%= error %></div>
+        <% } %>
+
+        <section class="payout-card">
+            <h2>Available for payout</h2>
+            <div class="payout-balance">
+                ₦<%= Number(availableBalance).toLocaleString('en-NG', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) %>
+            </div>
+
+            <p>Minimum payout: ₦<%= Number(minimumPayout).toLocaleString('en-NG', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) %></p>
+
+            <% if (canRequestPayout) { %>
+                <form method="POST" action="/vendor/payouts/request"
+                    onsubmit="return confirm('Submit a payout request for all your currently available earnings?');">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="payout-button" type="submit">
+                        Request payout
+                    </button>
+                </form>
+                <p>Your eligible earnings will be held while the administrator reviews your request.</p>
+            <% } else { %>
+    <% if (!hasPayoutAccount) { %>
+        <p>Please submit your bank details and wait for administrator approval before requesting a payout.</p>
+    <% } else { %>
+        <p>You need to meet the minimum payout amount before requesting a payout.</p>
+    <% } %>
+<% } %>
+        </section>
+
+        <section class="payout-card">
+            <h2>Payout history</h2>
+
+            <% if (!payouts.length) { %>
+                <p>You have not submitted any payout requests yet.</p>
+            <% } else { %>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Amount</th>
+                                <th>Bank</th>
+                                <th>Account</th>
+                                <th>Status</th>
+                                <th>Requested</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% payouts.forEach(payout => { %>
+                                <tr>
+                                    <td><%= payout.payout_reference %></td>
+                                    <td>₦<%= Number(payout.amount).toLocaleString('en-NG', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    }) %></td>
+                                    <td><%= payout.bank_name %></td>
+                                    <td><%= payout.account_name %> (****<%= payout.account_last4 %>)</td>
+                                    <td><span class="status"><%= payout.status %></span></td>
+                                    <td><%= new Date(payout.requested_at).toLocaleString('en-NG') %></td>
+                                </tr>
+                                <% if (payout.failure_reason) { %>
+                                    <tr>
+                                        <td colspan="6">
+                                            <strong>Administrator note:</strong>
+                                            <%= payout.failure_reason %>
+                                        </td>
+                                    </tr>
+                                <% } %>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </section>
+
+        <section class="payout-card">
+            <h2>Transfer attempt history</h2>
+            <p>Transfer attempts will appear here when an administrator initiates or verifies a transfer.</p>
+
+            <% if (attempts.length) { %>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Payout ID</th>
+                                <th>Attempt</th>
+                                <th>Status</th>
+                                <th>Initiated</th>
+                                <th>Completed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% attempts.forEach(attempt => { %>
+                                <tr>
+                                    <td><%= attempt.payout_id %></td>
+                                    <td><%= attempt.attempt_number %></td>
+                                    <td><span class="status"><%= attempt.status %></span></td>
+                                    <td><%= new Date(attempt.initiated_at).toLocaleString('en-NG') %></td>
+                                    <td><%= attempt.completed_at
+                                        ? new Date(attempt.completed_at).toLocaleString('en-NG')
+                                        : 'Not completed' %></td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } else { %>
+                <p>No transfer attempts yet.</p>
+            <% } %>
+        </section>
+    </main>
+
+<%- include('../partials/vendor-shell-end') %>

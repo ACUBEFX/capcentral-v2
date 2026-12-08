@@ -1,6 +1,7 @@
-
+﻿
 const crypto = require('crypto');
 const paystackService = require('../services/paystackService');
+const vendorTransferWebhook = require('../services/vendorTransferWebhook');
 const db = require('../models/database');
 const promoService = require('../services/promoService');
 const { initializeAttempt } = require('../services/paymentAttemptLifecycle');
@@ -946,6 +947,265 @@ async function processVerifiedPaymentStock(paymentData, metadata, cart) {
 // SAVE VERIFIED ORDER
 // =====================================================
 
+
+async function allocateVendorOrderItems(
+    connection,
+    orderId,
+    discountInKobo,
+    subtotalInKobo
+) {
+    // Lock the order items first.
+    const [orderItemLocks] = await connection.execute(
+        `SELECT id
+         FROM order_items
+         WHERE order_id = ?
+         ORDER BY id
+         FOR UPDATE`,
+        [orderId]
+    );
+
+    if (!orderItemLocks.length) {
+        throw new Error(
+            `Cannot allocate vendors: order ${orderId} has no items.`
+        );
+    }
+
+    // Load product, category and active vendor assignments.
+    // No FOR UPDATE on nullable sides of the LEFT JOINs.
+    const [items] = await connection.execute(
+        `SELECT
+            oi.id AS order_item_id,
+            oi.order_id,
+            oi.product_id,
+            oi.product_name,
+            oi.quantity,
+            oi.total_price,
+            p.category AS product_category,
+            c.id AS category_id,
+            c.name AS category_name,
+            vc.vendor_id
+         FROM order_items oi
+         LEFT JOIN products p
+            ON p.id = CAST(oi.product_id AS UNSIGNED)
+         LEFT JOIN categories c
+            ON LOWER(TRIM(c.name)) = LOWER(TRIM(p.category))
+            AND c.is_deleted = 0
+         LEFT JOIN vendor_categories vc
+            ON vc.category_id = c.id
+            AND vc.is_active = 1
+         WHERE oi.order_id = ?
+         ORDER BY oi.id`,
+        [orderId]
+    );
+
+    if (items.length !== orderItemLocks.length) {
+        throw new Error(
+            `Order ${orderId} item count changed during allocation.`
+        );
+    }
+
+    let actualSubtotalInKobo = 0;
+
+    for (const item of items) {
+        const lineKobo = Math.round(
+            Number(item.total_price) * 100
+        );
+
+        if (
+            !Number.isSafeInteger(lineKobo) ||
+            lineKobo < 0
+        ) {
+            throw new Error('Invalid order item subtotal.');
+        }
+
+        actualSubtotalInKobo += lineKobo;
+    }
+
+    if (
+        actualSubtotalInKobo !== subtotalInKobo
+    ) {
+        throw new Error(
+            `Order ${orderId} item subtotal does not match checkout subtotal.`
+        );
+    }
+
+    if (
+        !Number.isSafeInteger(discountInKobo) ||
+        discountInKobo < 0 ||
+        discountInKobo > subtotalInKobo
+    ) {
+        throw new Error(
+            'Invalid promotion discount allocation.'
+        );
+    }
+
+    const vendorItems = items.filter(
+        item =>
+            item.vendor_id !== null &&
+            item.vendor_id !== undefined
+    );
+
+    if (!vendorItems.length) {
+        return;
+    }
+
+    // Identify items already allocated.
+    const [existingAllocations] = await connection.execute(
+        `SELECT order_item_id
+         FROM vendor_order_items
+         WHERE order_id = ?
+         FOR UPDATE`,
+        [orderId]
+    );
+
+    const allocatedItemIds = new Set(
+        existingAllocations.map(
+            row => Number(row.order_item_id)
+        )
+    );
+
+    const pendingVendorItems = vendorItems.filter(
+        item =>
+            !allocatedItemIds.has(
+                Number(item.order_item_id)
+            )
+    );
+
+    if (!pendingVendorItems.length) {
+        return;
+    }
+
+    // Snapshot the active commission rate.
+    const [settings] = await connection.execute(
+        `SELECT commission_percent
+         FROM vendor_commission_settings
+         WHERE is_active = 1
+         ORDER BY effective_from DESC, id DESC
+         LIMIT 1
+         FOR UPDATE`
+    );
+
+    if (!settings.length) {
+        throw new Error(
+            'No active vendor commission setting was found.'
+        );
+    }
+
+    const commissionPercent = Number(
+        settings[0].commission_percent
+    );
+
+    if (
+        !Number.isFinite(commissionPercent) ||
+        commissionPercent < 0 ||
+        commissionPercent > 100
+    ) {
+        throw new Error(
+            'Invalid vendor commission percentage.'
+        );
+    }
+
+    let cumulativeSubtotal = 0;
+    let previousDiscountAllocation = 0;
+
+    // Calculate discounts across ALL items, including
+    // products that do not belong to a vendor.
+    for (const item of items) {
+        const itemSubtotalInKobo = Math.round(
+            Number(item.total_price) * 100
+        );
+
+        cumulativeSubtotal += itemSubtotalInKobo;
+
+        const cumulativeDiscount = subtotalInKobo > 0
+            ? Math.round(
+                discountInKobo *
+                cumulativeSubtotal /
+                subtotalInKobo
+            )
+            : 0;
+
+        const allocatedDiscount =
+            cumulativeDiscount -
+            previousDiscountAllocation;
+
+        previousDiscountAllocation = cumulativeDiscount;
+
+        if (
+            item.vendor_id === null ||
+            item.vendor_id === undefined ||
+            allocatedItemIds.has(
+                Number(item.order_item_id)
+            )
+        ) {
+            continue;
+        }
+
+        const commissionableInKobo =
+            itemSubtotalInKobo - allocatedDiscount;
+
+        const commissionInKobo = Math.round(
+            commissionableInKobo *
+            commissionPercent /
+            100
+        );
+
+        const vendorAmountInKobo =
+            commissionableInKobo - commissionInKobo;
+
+        if (
+            commissionableInKobo < 0 ||
+            commissionInKobo < 0 ||
+            vendorAmountInKobo < 0
+        ) {
+            throw new Error(
+                'Invalid vendor commission calculation.'
+            );
+        }
+
+        await connection.execute(
+            `INSERT INTO vendor_order_items
+                (
+                    order_item_id,
+                    order_id,
+                    vendor_id,
+                    category_id,
+                    category_name,
+                    product_id,
+                    product_name,
+                    quantity,
+                    item_subtotal,
+                    discount_allocated,
+                    commissionable_amount,
+                    commission_percent,
+                    commission_amount,
+                    vendor_amount
+                )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                item.order_item_id,
+                item.order_id,
+                item.vendor_id,
+                item.category_id,
+                item.category_name,
+                item.product_id,
+                item.product_name,
+                item.quantity,
+                (itemSubtotalInKobo / 100).toFixed(2),
+                (allocatedDiscount / 100).toFixed(2),
+                (commissionableInKobo / 100).toFixed(2),
+                commissionPercent.toFixed(2),
+                (commissionInKobo / 100).toFixed(2),
+                (vendorAmountInKobo / 100).toFixed(2)
+            ]
+        );
+
+        // Track the allocation created in this transaction.
+        allocatedItemIds.add(Number(item.order_item_id));
+    }
+}
+
+
 async function savePaidOrderOnce(paymentData, metadata = {}) {
     const reference = String(paymentData.reference || '').trim();
 
@@ -1068,9 +1328,39 @@ async function savePaidOrderOnce(paymentData, metadata = {}) {
         );
 
         let orderId;
+        const isNewOrder = existingOrders.length === 0;
 
-        if (existingOrders.length) {
+               if (!isNewOrder) {
             orderId = existingOrders[0].id;
+
+            // An existing order must already have its successful
+            // payment record. Never rebuild or overwrite that order.
+            const [existingPayments] = await connection.execute(
+                `SELECT order_id, payment_status
+                 FROM payments
+                 WHERE paystack_reference = ?
+                 FOR UPDATE`,
+                [reference]
+            );
+
+            if (
+                existingPayments.length !== 1 ||
+                Number(existingPayments[0].order_id) !== Number(orderId) ||
+                existingPayments[0].payment_status !== 'success'
+            ) {
+                throw new Error(
+                    `Existing order ${reference} has no matching successful payment. Manual reconciliation is required.`
+                );
+            }
+
+            await connection.commit();
+
+            console.log(
+                `Existing paid order retained; duplicate callback ignored: ${reference}`
+            );
+
+            return orderId;
+
         } else {
             const [orderResult] = await connection.execute(
                 `INSERT INTO orders
@@ -1312,11 +1602,15 @@ async function savePaidOrderOnce(paymentData, metadata = {}) {
             ]
         );
 
+        
+       
+       
         const [existingItems] = await connection.execute(
             `SELECT id
              FROM order_items
              WHERE order_id = ?
-             LIMIT 1`,
+             LIMIT 1
+             FOR UPDATE`,
             [orderId]
         );
 
@@ -1348,6 +1642,20 @@ async function savePaidOrderOnce(paymentData, metadata = {}) {
                 );
             }
         }
+
+       // Allocate vendor earnings only when creating a new order.
+// Existing orders must never receive retroactive allocations.
+        if (isNewOrder) {
+            await allocateVendorOrderItems(
+                connection,
+                orderId,
+                rawPromoDiscountInKobo,
+                subtotalInKobo
+            );
+        }
+
+
+
 
         await connection.execute(
             `INSERT INTO payments
@@ -2269,6 +2577,25 @@ exports.handlePaystackWebhook = async (req, res) => {
 
         const event = req.body || {};
 
+        const transferEvents = new Set([
+            'transfer.success',
+            'transfer.failed',
+            'transfer.reversed'
+        ]);
+
+        if (transferEvents.has(event.event)) {
+            const transferResult =
+                await vendorTransferWebhook.processTransferEvent(event);
+
+            console.log('Paystack vendor transfer webhook processed:', {
+                payoutId: transferResult.payoutId || null,
+                status: transferResult.status,
+                duplicate: transferResult.duplicate
+            });
+
+            return res.sendStatus(200);
+        }
+
         if (event.event !== 'charge.success') {
             return res.sendStatus(200);
         }
@@ -2331,4 +2658,6 @@ exports.handlePaystackWebhook = async (req, res) => {
         return res.sendStatus(500);
     }
 };
+
+
 

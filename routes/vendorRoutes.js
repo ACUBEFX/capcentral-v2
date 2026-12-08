@@ -4,10 +4,15 @@
 const express = require('express');
 const router = express.Router();
 
+
+
 const vendorController = require('../controllers/vendorController');
 const vendorProductController = require('../controllers/vendorProductController');
+const vendorPayoutController = require('../controllers/vendorPayoutController');
 
 const requireVendor = require('../middlewares/vendorMiddleware');
+const vendorOrderController = require('../controllers/vendorOrderController');
+const vendorBankController = require('../controllers/vendorBankController');
 
 const {
     generateToken
@@ -89,4 +94,66 @@ router.post(
     vendorProductController.updateStock
 );
 
+// Vendor order management.
+router.get(
+    '/vendor/orders',
+    requireVendor,
+    vendorOrderController.listOrders
+);
+
+// View details of an order belonging to this vendor.
+router.get(
+    '/vendor/orders/:id',
+    requireVendor,
+    vendorOrderController.orderDetails
+);
+
+// Update the fulfilment status of this vendor's order item.
+router.post(
+    '/vendor/orders/:orderId/items/:vendorOrderItemId/status',
+    requireVendor,
+    vendorOrderController.updateFulfillmentStatus
+);
+
+
+router.get(
+    '/vendor/bank-details/banks',
+    requireVendor,
+    vendorBankController.bankList
+);
+
+router.post(
+    '/vendor/bank-details/resolve',
+    requireVendor,
+    vendorBankController.resolveAccount
+);
+
+router.get(
+    '/vendor/bank-details',
+    requireVendor,
+    vendorBankController.bankDetails
+);
+
+router.post(
+    '/vendor/bank-details',
+    requireVendor,
+    vendorBankController.submitBankDetails
+);
+
+
+// Vendor payout history and available earnings.
+router.get(
+    '/vendor/payouts',
+    requireVendor,
+    vendorPayoutController.payouts
+);
+
+// Submit a payout request for all currently available earnings.
+router.post(
+    '/vendor/payouts/request',
+    requireVendor,
+    vendorPayoutController.requestPayout
+);
+
 module.exports = router;
+

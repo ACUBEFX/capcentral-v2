@@ -769,3 +769,406 @@ hr {
     margin: 20% auto;
   }
 }
+
+/* CAPCENTRAL HOMEPAGE DESIGN REFRESH */
+
+:root {
+    --primary: #111827;
+    --secondary: #263449;
+    --accent: #176b55;
+    --light: #f3f5f9;
+    --text: #1e293b;
+    --text-light: #64748b;
+    --header-height: 76px;
+    --sidebar-width: 270px;
+}
+
+body {
+    background: #f3f5f9;
+    color: var(--text);
+    font-family: 'Open Sans', Arial, sans-serif;
+}
+
+/* Header */
+
+.homepage-header {
+    background: #111827;
+    height: var(--header-height);
+    padding: 0 32px;
+    box-shadow: 0 3px 15px rgba(15, 23, 42, .12);
+}
+
+.homepage-logo img {
+    height: 49px;
+    width: 49px;
+    border-radius: 9px;
+    object-fit: cover;
+}
+
+.homepage-brand-name {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: .4px;
+}
+
+.homepage-signin {
+    background: #176b55;
+    padding: 10px 23px;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: background .2s ease;
+}
+
+.homepage-signin:hover {
+    background: #12533f;
+}
+
+/* Hamburger */
+
+.homepage-header .burger {
+    left: 100px;
+    border-radius: 8px;
+}
+
+.homepage-header .burger:hover {
+    background: rgba(255,255,255,.1);
+}
+
+/* Navigation panel */
+
+.homepage-sidebar {
+    background: #111827;
+    width: var(--sidebar-width);
+    padding: 25px 16px;
+    box-shadow: 8px 8px 24px rgba(0,0,0,.16);
+}
+
+.homepage-sidebar .nav-links {
+    gap: 8px;
+}
+
+.homepage-sidebar .nav-links a {
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    letter-spacing: .2px;
+}
+
+.homepage-sidebar .nav-links a:hover {
+    background: #263449;
+    color: white;
+}
+
+/* Hero sections */
+
+.hero,
+.hero2 {
+    min-height: 540px;
+    max-height: 720px;
+    background-position: center;
+    background-size: cover;
+    isolation: isolate;
+}
+
+.hero::before,
+.hero2::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+        90deg,
+        rgba(17,24,39,.78),
+        rgba(17,24,39,.25)
+    );
+    pointer-events: none;
+}
+
+.hero-content {
+    max-width: 760px;
+    width: calc(100% - 40px);
+    padding: 42px 38px;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 16px;
+    background: rgba(17,24,39,.65);
+    backdrop-filter: blur(5px);
+    box-shadow: 0 15px 40px rgba(0,0,0,.2);
+}
+
+.hero h1,
+.hero2 h1 {
+    font-size: clamp(2.1rem, 5vw, 3.7rem);
+    line-height: 1.15;
+}
+
+.hero p,
+.hero2 p {
+    color: #f1f5f9;
+    line-height: 1.8;
+}
+
+/* Buttons */
+
+button {
+    background: #176b55;
+    border-radius: 8px;
+    text-transform: none;
+    letter-spacing: .2px;
+    box-shadow: none;
+}
+
+button:hover {
+    background: #12533f;
+    box-shadow: 0 5px 14px rgba(0,0,0,.15);
+    transform: translateY(-2px);
+}
+
+/* Product sections */
+
+.products {
+    padding: 65px 28px;
+    background: #f3f5f9;
+}
+
+.container {
+    max-width: 1240px;
+}
+
+.products h2 {
+    color: #111827;
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+    font-weight: 700;
+    margin-bottom: 42px;
+}
+
+.products h2::after {
+    width: 65px;
+    height: 4px;
+    bottom: -12px;
+    background: #176b55;
+    border-radius: 5px;
+}
+
+.product-container {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 25px;
+}
+
+.product {
+    background: white;
+    border: 1px solid #e5eaf0;
+    border-radius: 13px;
+    padding-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(15,23,42,.045);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.product:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 28px rgba(15,23,42,.10);
+}
+
+.product img {
+    height: 245px;
+    object-fit: cover;
+    border: 0;
+}
+
+.product h3 {
+    color: #1e293b;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 17px 12px 7px;
+}
+
+.product p {
+    color: #176b55;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.product button {
+    padding: 10px 19px;
+    font-size: 13px;
+    border-radius: 7px;
+}
+
+/* Dividers */
+
+hr {
+    margin: 0 auto;
+    background: #e2e8f0;
+    max-width: 1160px;
+}
+
+/* Footer */
+
+.footer {
+    background: #111827;
+    padding: 55px 6% 30px;
+}
+
+.footer-links .links-column a {
+    font-size: 14px;
+}
+
+.footer-links .links-column h3 {
+    font-size: 17px;
+    margin-bottom: 16px;
+}
+
+.footer-links .links-column a:hover {
+    color: #86d5b5;
+}
+
+/* Contact modal */
+
+.modal-content {
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 20px 55px rgba(0,0,0,.2);
+}
+
+#emailForm input,
+#emailForm textarea {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+#emailForm input:focus,
+#emailForm textarea:focus {
+    outline: 2px solid rgba(23,107,85,.2);
+    border-color: #176b55;
+}
+
+/* Keyboard accessibility */
+
+.homepage-header a:focus-visible,
+.homepage-header button:focus-visible,
+.homepage-sidebar a:focus-visible,
+.product button:focus-visible {
+    outline: 3px solid #86d5b5;
+    outline-offset: 3px;
+}
+
+/* Tablet */
+
+@media (max-width: 1000px) {
+    .product-container {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .product img {
+        height: 225px;
+    }
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+    .homepage-header {
+        height: 68px;
+        padding: 0 12px;
+    }
+
+    body {
+        padding-top: 68px;
+    }
+
+    :root {
+        --header-height: 68px;
+    }
+
+    .homepage-logo {
+        left: 10px;
+    }
+
+    .homepage-logo img {
+        width: 37px;
+        height: 37px;
+    }
+
+    .homepage-header .burger {
+        left: 55px;
+        width: 34px;
+        height: 34px;
+    }
+
+    .homepage-brand-name {
+        font-size: 18px;
+    }
+
+    .homepage-signin {
+        right: 10px;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+
+    .hero,
+    .hero2 {
+        min-height: 430px;
+        height: 65vh;
+        background-size: cover;
+    }
+
+    .hero-content {
+        padding: 30px 20px;
+    }
+
+    .products {
+        padding: 45px 16px;
+    }
+
+    .product-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .product img {
+        height: 190px;
+    }
+
+    .product h3 {
+        font-size: 14px;
+    }
+
+    .product button {
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    .footer-links {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px 12px;
+    }
+}
+
+/* Small phones */
+
+@media (max-width: 380px) {
+    .homepage-brand-name {
+        font-size: 16px;
+    }
+
+    .homepage-header .burger {
+        left: 49px;
+    }
+
+    .homepage-logo img {
+        width: 32px;
+        height: 32px;
+    }
+
+    .homepage-signin {
+        padding: 7px 9px;
+        font-size: 11px;
+    }
+
+    .product img {
+        height: 155px;
+    }
+}
+

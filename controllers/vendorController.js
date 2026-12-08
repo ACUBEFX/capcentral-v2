@@ -1,4 +1,5 @@
-﻿'use strict';
+﻿
+'use strict';
 
 const bcrypt = require('bcryptjs');
 const db = require('../models/database');
@@ -137,6 +138,8 @@ async function login(req, res) {
 
 async function dashboard(req, res) {
     try {
+        const vendorId = req.vendor.id;
+
         const [categories] = await db.promise().execute(
             `SELECT c.id, c.name
              FROM vendor_categories vc
@@ -144,14 +147,133 @@ async function dashboard(req, res) {
              WHERE vc.vendor_id = ?
                AND vc.is_active = 1
              ORDER BY c.name ASC`,
-            [req.vendor.id]
+            [vendorId]
         );
+
+        // Only successfully paid orders contribute to revenue.
+        const [summaryRows] = await db.promise().execute(
+            `SELECT
+                COALESCE(SUM(
+                    CASE
+                        WHEN voi.earnings_status <> 'reversed'
+                         AND voi.fulfillment_status NOT IN ('cancelled', 'refunded')
+                        THEN voi.item_subtotal
+                        ELSE 0
+                    END
+                ), 0) AS gross_sales,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN voi.earnings_status <> 'reversed'
+                         AND voi.fulfillment_status NOT IN ('cancelled', 'refunded')
+                        THEN voi.discount_allocated
+                        ELSE 0
+                    END
+                ), 0) AS discounts,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN voi.earnings_status <> 'reversed'
+                         AND voi.fulfillment_status NOT IN ('cancelled', 'refunded')
+                        THEN voi.commissionable_amount
+                        ELSE 0
+                    END
+                ), 0) AS net_sales,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN voi.earnings_status <> 'reversed'
+                         AND voi.fulfillment_status NOT IN ('cancelled', 'refunded')
+                        THEN voi.commission_amount
+                        ELSE 0
+                    END
+                ), 0) AS platform_commission,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN voi.earnings_status <> 'reversed'
+                         AND voi.fulfillment_status NOT IN ('cancelled', 'refunded')
+                        THEN voi.vendor_amount
+                        ELSE 0
+                    END
+                ), 0) AS total_vendor_earnings,
+
+                COALESCE(SUM(
+                    CASE WHEN voi.earnings_status = 'pending'
+                         THEN voi.vendor_amount ELSE 0 END
+                ), 0) AS pending_earnings,
+
+                COALESCE(SUM(
+                    CASE WHEN voi.earnings_status = 'available'
+                         THEN voi.vendor_amount ELSE 0 END
+                ), 0) AS available_earnings,
+
+                COALESCE(SUM(
+                    CASE WHEN voi.earnings_status = 'paid'
+                         THEN voi.vendor_amount ELSE 0 END
+                ), 0) AS paid_earnings,
+
+                COALESCE(SUM(
+                    CASE WHEN voi.earnings_status = 'held'
+                         THEN voi.vendor_amount ELSE 0 END
+                ), 0) AS held_earnings,
+
+                COALESCE(SUM(
+                    CASE WHEN voi.earnings_status = 'reversed'
+                         THEN voi.vendor_amount ELSE 0 END
+                ), 0) AS reversed_earnings
+
+             FROM vendor_order_items voi
+             WHERE voi.vendor_id = ?
+               AND EXISTS (
+                   SELECT 1
+                   FROM payments p
+                   WHERE p.order_id = voi.order_id
+                     AND p.payment_status = 'success'
+               )`,
+            [vendorId]
+        );
+
+        // Recent order and earnings history for this vendor only.
+        const [recentItems] = await db.promise().execute(
+            `SELECT
+                voi.id,
+                voi.order_id,
+                o.order_reference,
+                voi.product_name,
+                voi.quantity,
+                voi.item_subtotal,
+                voi.discount_allocated,
+                voi.commission_percent,
+                voi.commission_amount,
+                voi.vendor_amount,
+                voi.fulfillment_status,
+                voi.earnings_status,
+                voi.created_at
+             FROM vendor_order_items voi
+             INNER JOIN orders o ON o.id = voi.order_id
+             WHERE voi.vendor_id = ?
+               AND EXISTS (
+                   SELECT 1
+                   FROM payments p
+                   WHERE p.order_id = voi.order_id
+                     AND p.payment_status = 'success'
+               )
+             ORDER BY voi.created_at DESC, voi.id DESC
+             LIMIT 10`,
+            [vendorId]
+        );
+
+        const summary = summaryRows[0] || {};
 
         return res.render('vendor/dashboard', {
             vendor: req.vendor,
             vendorUser: req.vendorUser,
-            categories
+            categories,
+            summary,
+            recentItems
         });
+
     } catch (error) {
         console.error('Vendor dashboard error:', error);
         return res.status(500).send('Unable to load your vendor dashboard.');

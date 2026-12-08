@@ -310,36 +310,173 @@ async function getStatusMetadata(connection, table, commonStatuses) {
 
 async function updateRecordStatus(req, res, { table, returnPath, commonStatuses }) {
     let connection;
+
     try {
         const id = String(req.params.id || '').trim();
         const requestedStatus = String(req.body.status || '').trim();
+
         if (!id || !requestedStatus) {
             return res.redirect(`${returnPath}?error=${encodeURIComponent('Choose a status before updating.')}`);
         }
 
         connection = await db.promise().getConnection();
+
         const meta = await getStatusMetadata(connection, table, commonStatuses);
+
         if (!meta.allowedStatuses.includes(requestedStatus)) {
             return res.redirect(`${returnPath}?error=${encodeURIComponent('That status is not allowed by the current database schema.')}`);
         }
 
-        const [result] = await connection.query(
-            `UPDATE \`${table}\` SET \`${meta.statusColumn}\` = ? WHERE \`${meta.primaryKey}\` = ?`,
-            [requestedStatus, id]
-        );
-        if (!result.affectedRows) {
-            return res.redirect(`${returnPath}?error=${encodeURIComponent('Record not found or status unchanged.')}`);
+        await connection.beginTransaction();
+
+        if (table === 'orders' && requestedStatus === 'delivered') {
+            const [orders] = await connection.execute(
+                `SELECT id, order_status
+                 FROM orders
+                 WHERE id = ?
+                 LIMIT 1
+                 FOR UPDATE`,
+                [id]
+            );
+
+            if (!orders.length) {
+                await connection.rollback();
+                return res.redirect(`${returnPath}?error=${encodeURIComponent('Order not found.')}`);
+            }
+
+            const [payments] = await connection.execute(
+                `SELECT id
+                 FROM payments
+                 WHERE order_id = ?
+                   AND payment_status = 'success'
+                 LIMIT 1
+                 FOR UPDATE`,
+                [id]
+            );
+
+            if (!payments.length) {
+                await connection.rollback();
+                return res.redirect(`${returnPath}?error=${encodeURIComponent('Cannot confirm delivery because this order has no successful payment.')}`);
+            }
+
+            const [eligibleItems] = await connection.execute(
+                `SELECT id, vendor_id
+                 FROM vendor_order_items
+                 WHERE order_id = ?
+                   AND earnings_status = 'pending'
+                   AND fulfillment_status NOT IN ('cancelled', 'refunded')
+                 FOR UPDATE`,
+                [id]
+            );
+
+            await connection.execute(
+                `UPDATE orders
+                 SET order_status = 'delivered'
+                 WHERE id = ?`,
+                [id]
+            );
+
+            await connection.execute(
+                `UPDATE vendor_order_items
+                 SET fulfillment_status = 'delivered'
+                 WHERE order_id = ?
+                   AND fulfillment_status NOT IN ('cancelled', 'refunded')`,
+                [id]
+            );
+
+            await connection.execute(
+                `UPDATE vendor_order_items
+                 SET earnings_status = 'available'
+                 WHERE order_id = ?
+                   AND earnings_status = 'pending'
+                   AND fulfillment_status = 'delivered'`,
+                [id]
+            );
+
+            for (const item of eligibleItems) {
+                await connection.execute(
+                    `INSERT INTO vendor_audit_logs (
+                        vendor_id,
+                        actor_user_id,
+                        actor_role,
+                        action,
+                        entity_type,
+                        entity_id,
+                        details,
+                        ip_address
+                    ) VALUES (?, ?, 'admin', 'earnings_released',
+                              'vendor_order_item', ?, ?, ?)`,
+                    [
+                        item.vendor_id,
+                        req.admin.id,
+                        String(item.id),
+                        JSON.stringify({
+                            order_id: Number(id),
+                            previous_earnings_status: 'pending',
+                            new_earnings_status: 'available',
+                            confirmed_fulfillment_status: 'delivered'
+                        }),
+                        req.ip || null
+                    ]
+                );
+            }
+
+            await connection.commit();
+
+            return res.redirect(
+                `${returnPath}?message=${encodeURIComponent(
+                    `Delivery confirmed. ${eligibleItems.length} vendor item(s) had pending earnings released.`
+                )}`
+            );
         }
 
+        const [result] = await connection.execute(
+            `UPDATE \`${table}\`
+             SET \`${meta.statusColumn}\` = ?
+             WHERE \`${meta.primaryKey}\` = ?`,
+            [requestedStatus, id]
+        );
+
+        if (!result.affectedRows) {
+            const [existingRows] = await connection.execute(
+                `SELECT \`${meta.primaryKey}\`
+                 FROM \`${table}\`
+                 WHERE \`${meta.primaryKey}\` = ?
+                 LIMIT 1`,
+                [id]
+            );
+
+            if (!existingRows.length) {
+                await connection.rollback();
+                return res.redirect(`${returnPath}?error=${encodeURIComponent('Record not found.')}`);
+            }
+        }
+
+        await connection.commit();
+
         return res.redirect(`${returnPath}?message=${encodeURIComponent('Status updated successfully.')}`);
+
     } catch (error) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error('Admin status rollback error:', rollbackError);
+            }
+        }
+
         console.error(`Admin ${table} status update error:`, error);
-        return res.redirect(`${returnPath}?error=${encodeURIComponent('Could not update status. Check the server console and database status column.')}`);
+
+        return res.redirect(
+            `${returnPath}?error=${encodeURIComponent('Could not update status. Check the server console and database status column.')}`
+        );
+
     } finally {
-        if (connection) connection.release();
+        if (connection) {
+            connection.release();
+        }
     }
 }
-
 exports.updateOrderStatus = (req, res) => updateRecordStatus(req, res, {
     table: 'orders',
     returnPath: '/admin/orders',

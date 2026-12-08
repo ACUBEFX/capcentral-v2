@@ -46,3 +46,14 @@ how new-origin
 # Local archive and accidental empty artifact
 capcentral_payment_files.zip
 /git
+
+# Local editor history
+.continue/
+
+# Local backups and inspection snapshots
+*.otp-backup_*
+*.precheck_*
+*.broken-backup*
+
+# Runtime uploads
+/public/uploads/

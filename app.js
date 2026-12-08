@@ -108,17 +108,20 @@ app.use(express.json({
 app.use((req, res, next) => {
     const pathname = req.originalUrl.split('?')[0];
 
-    const isVendorProductUpload =
-        req.method === 'POST' &&
-        (
-            pathname === '/vendor/products/add' ||
-            /^\/vendor\/products\/\d+\/edit$/.test(pathname)
-        );
+  const isVendorProductUpload =
+    req.method === 'POST' &&
+    (
+        pathname === '/vendor/products/add' ||
+        /^\/vendor\/products\/\d+\/edit$/.test(pathname)
+    );
 
-    if (isVendorProductUpload) {
-        return next();
-    }
+const isPaystackWebhook =
+    req.method === 'POST' &&
+    pathname === '/checkout/webhook';
 
+if (isVendorProductUpload || isPaystackWebhook) {
+    return next();
+}
     return csrfSynchronisedProtection(req, res, next);
 });
 

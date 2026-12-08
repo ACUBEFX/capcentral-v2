@@ -1,0 +1,114 @@
+<%- include('../partials/vendor-shell-start', {
+    vendor: vendor,
+    csrfToken: csrfToken,
+    vendorPageTitle: 'Order Details',
+    vendorActivePage: 'orders'
+}) %>
+
+<main class="vendor-order-details-page vendor-content-page">
+    <section class="panel">
+        <a class="back" href="/vendor/orders">← Back to orders</a>
+
+        <h1>Order <%= order.order_reference %></h1>
+
+        <% if (message) { %>
+            <p class="message"><%= message %></p>
+        <% } %>
+
+        <% if (error) { %>
+            <p class="error"><%= error %></p>
+        <% } %>
+
+        <p>
+            Central order status:
+            <span class="status"><%= order.order_status %></span>
+        </p>
+        <p class="muted">
+            Placed: <%= new Date(order.created_at).toLocaleString('en-NG') %>
+        </p>
+    </section>
+
+    <section class="panel details">
+        <h2>Customer information</h2>
+        <p><strong>Name:</strong> <%= order.customer_name %></p>
+        <p><strong>Email:</strong> <%= order.customer_email %></p>
+        <p><strong>Phone:</strong> <%= order.customer_phone %></p>
+    </section>
+
+    <% if (delivery) { %>
+        <section class="panel details">
+            <h2>Delivery information</h2>
+            <p><strong>Option:</strong> <%= delivery.delivery_option || 'Not specified' %></p>
+            <p><strong>Address:</strong> <%= delivery.delivery_address || 'Not specified' %></p>
+            <p><strong>Delivery status:</strong> <%= delivery.delivery_status || 'Pending' %></p>
+            <p><strong>Scheduled date:</strong>
+                <%= delivery.scheduled_date ? new Date(delivery.scheduled_date).toLocaleDateString('en-NG') : 'Not scheduled' %>
+            </p>
+            <% if (delivery.delivery_notes) { %>
+                <p><strong>Delivery notes:</strong> <%= delivery.delivery_notes %></p>
+            <% } %>
+        </section>
+    <% } %>
+
+    <section class="panel">
+        <h2>Your allocated products in this order</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Size</th>
+                        <th>Quantity</th>
+                        <th>Vendor earnings</th>
+                        <th>Fulfilment</th>
+                        <th>Update status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% items.forEach(item => { %>
+                        <tr>
+                            <td><%= item.product_name %></td>
+                            <td><%= item.product_size || 'N/A' %></td>
+                            <td><%= item.quantity %></td>
+                            <td>
+                                ₦<%= Number(item.vendor_amount).toLocaleString('en-NG', {minimumFractionDigits: 2}) %>
+                            </td>
+                            <td>
+                                <span class="status"><%= item.fulfillment_status %></span>
+                            </td>
+                            <td>
+                                <% const nextStatus = {
+                                    pending: 'processing',
+                                    processing: 'shipped',
+                                    shipped: 'delivered'
+                                }; %>
+
+                                <% if (nextStatus[item.fulfillment_status]) { %>
+                                    <form
+                                        method="POST"
+                                        action="/vendor/orders/<%= order.id %>/items/<%= item.vendor_order_item_id %>/status"
+                                    >
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                                        <select name="status" required>
+                                            <option value="<%= nextStatus[item.fulfillment_status] %>">
+                                                <%= nextStatus[item.fulfillment_status] %>
+                                            </option>
+                                        </select>
+
+                                        <button type="submit">Update</button>
+                                    </form>
+                                <% } else { %>
+                                    <span class="muted">Completed</span>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<%- include('../partials/vendor-shell-end') %>

@@ -1,0 +1,333 @@
+<%- include('../partials/vendor-shell-start', {
+    vendor: vendor,
+    csrfToken: csrfToken,
+    vendorPageTitle: 'Bank Details',
+    vendorActivePage: 'bank-details'
+}) %>
+
+<main class="vendor-content-page vendor-bank-page">
+    
+
+    <h1>Bank & Payout Details</h1>
+
+    <p class="muted">
+        Select your Nigerian bank and verify your account through Paystack.
+        Your account number is encrypted before it is stored.
+    </p>
+
+    <% if (notice) { %>
+        <div class="notice"><%= notice %></div>
+    <% } %>
+
+    <section class="panel">
+        <h2>Submit bank account</h2>
+
+        <% if (!accounts.some(account => Number(account.is_primary) === 1)) { %>
+
+            <form
+                id="bankForm"
+                action="/vendor/bank-details"
+                method="POST"
+            >
+                <input
+                    type="hidden"
+                    name="_csrf"
+                    value="<%= csrfToken %>"
+                >
+
+                <label for="bank_code">Select your bank</label>
+
+                <select
+                    id="bank_code"
+                    name="bank_code"
+                    required
+                >
+                    <option value="">Loading Nigerian banks...</option>
+                </select>
+
+                <label for="account_number">
+                    10-digit account number
+                </label>
+
+                <input
+                    id="account_number"
+                    name="account_number"
+                    type="password"
+                    inputmode="numeric"
+                    pattern="[0-9]{10}"
+                    minlength="10"
+                    maxlength="10"
+                    autocomplete="off"
+                    required
+                >
+
+                <button
+                    type="button"
+                    id="verifyButton"
+                    class="verify-button"
+                >
+                    Verify Account Name
+                </button>
+
+                <div id="verifyError" class="error"></div>
+                <div id="verifySuccess" class="success"></div>
+
+                <label for="account_name">
+                    Account name returned by Paystack
+                </label>
+
+                <input
+                    id="account_name"
+                    type="text"
+                    readonly
+                    placeholder="Verify your account to display its name"
+                >
+
+                <label class="confirmation">
+                    <input
+                        type="checkbox"
+                        id="account_confirmed"
+                        name="account_confirmed"
+                        value="yes"
+                        required
+                        disabled
+                    >
+
+                    <span>
+                        I confirm that this is my correct bank account
+                        and that the displayed account name is accurate.
+                    </span>
+                </label>
+
+                <p class="muted">
+                    Your account details will be checked again when submitted.
+                    Administrator approval is still required before payouts.
+                </p>
+
+                <button
+                    type="submit"
+                    id="submitButton"
+                    disabled
+                >
+                    Submit Verified Bank Details
+                </button>
+            </form>
+
+        <% } else { %>
+
+            <p class="muted">
+                You already have a primary bank account on record.
+                If it was rejected or needs changing, contact the administrator.
+            </p>
+
+        <% } %>
+    </section>
+
+    <section class="panel">
+        <h2>Submitted bank accounts</h2>
+
+        <% if (!accounts.length) { %>
+            <p class="muted">
+                You have not submitted bank details yet.
+            </p>
+        <% } %>
+
+        <% accounts.forEach(account => { %>
+            <article class="account">
+                <strong><%= account.bank_name %></strong>
+
+                <p class="muted">
+                    Account name: <%= account.account_name %><br>
+                    Account number: ****<%= account.account_last4 %><br>
+                    Submitted:
+                    <%= new Date(account.created_at).toLocaleString() %>
+                </p>
+
+                <span class="status <%= account.verification_status %>">
+                    <%= account.verification_status %>
+                </span>
+
+                <% if (
+                    account.verification_status === 'rejected' &&
+                    account.rejection_reason
+                ) { %>
+                    <p class="muted">
+                        Administrator's reason:
+                        <%= account.rejection_reason %>
+                    </p>
+                <% } %>
+            </article>
+        <% }) %>
+    </section>
+</main>
+
+<script>
+(() => {
+    const bankSelect = document.getElementById('bank_code');
+
+    if (!bankSelect) return;
+
+    const accountInput = document.getElementById('account_number');
+    const accountName = document.getElementById('account_name');
+    const verifyButton = document.getElementById('verifyButton');
+    const submitButton = document.getElementById('submitButton');
+    const confirmation = document.getElementById('account_confirmed');
+    const errorBox = document.getElementById('verifyError');
+    const successBox = document.getElementById('verifySuccess');
+    const csrfToken = document.querySelector(
+        'input[name="_csrf"]'
+    ).value;
+
+    let verifiedAccount = null;
+
+    function clearVerification() {
+        verifiedAccount = null;
+        accountName.value = '';
+        confirmation.checked = false;
+        confirmation.disabled = true;
+        submitButton.disabled = true;
+        errorBox.style.display = 'none';
+        successBox.style.display = 'none';
+    }
+
+    async function loadBanks() {
+        try {
+            const response = await fetch('/vendor/bank-details/banks', {
+                headers: { Accept: 'application/json' }
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to load banks.');
+            }
+
+            bankSelect.innerHTML = '';
+
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Select your bank';
+            bankSelect.appendChild(placeholder);
+
+            result.banks.forEach(bank => {
+                const option = document.createElement('option');
+                option.value = bank.code;
+                option.textContent = bank.name;
+                bankSelect.appendChild(option);
+            });
+
+        } catch (error) {
+            bankSelect.innerHTML = '';
+
+            const option = document.createElement('option');
+            option.value = '';
+            option.textContent = 'Unable to load banks. Refresh the page.';
+            bankSelect.appendChild(option);
+
+            errorBox.textContent = error.message;
+            errorBox.style.display = 'block';
+        }
+    }
+
+    async function verifyAccount() {
+        clearVerification();
+
+        const bankCode = bankSelect.value;
+        const accountNumber = accountInput.value.replace(/\s+/g, '');
+
+        if (!bankCode) {
+            errorBox.textContent = 'Please select your bank.';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        if (!/^[0-9]{10}$/.test(accountNumber)) {
+            errorBox.textContent = 'Enter a valid 10-digit account number.';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        verifyButton.disabled = true;
+        verifyButton.textContent = 'Verifying...';
+
+        try {
+            const body = new URLSearchParams({
+                bank_code: bankCode,
+                account_number: accountNumber,
+                _csrf: csrfToken
+            });
+
+            const response = await fetch(
+                '/vendor/bank-details/resolve',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        Accept: 'application/json'
+                    },
+                    body: body.toString()
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || 'Account verification failed.'
+                );
+            }
+
+            verifiedAccount = {
+                bankCode,
+                accountNumber,
+                accountName: result.accountName
+            };
+
+            accountName.value = result.accountName;
+            confirmation.disabled = false;
+
+            successBox.textContent =
+                'Account successfully resolved by Paystack. Confirm the name below.';
+            successBox.style.display = 'block';
+
+        } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.style.display = 'block';
+
+        } finally {
+            verifyButton.disabled = false;
+            verifyButton.textContent = 'Verify Account Name';
+        }
+    }
+
+    bankSelect.addEventListener('change', clearVerification);
+    accountInput.addEventListener('input', clearVerification);
+
+    confirmation.addEventListener('change', () => {
+        submitButton.disabled = !(
+            confirmation.checked &&
+            verifiedAccount &&
+            verifiedAccount.bankCode === bankSelect.value &&
+            verifiedAccount.accountNumber === accountInput.value.replace(/\s+/g, '')
+        );
+    });
+
+    verifyButton.addEventListener('click', verifyAccount);
+
+    document.getElementById('bankForm').addEventListener('submit', event => {
+        if (
+            !verifiedAccount ||
+            !confirmation.checked ||
+            verifiedAccount.bankCode !== bankSelect.value ||
+            verifiedAccount.accountNumber !== accountInput.value.replace(/\s+/g, '')
+        ) {
+            event.preventDefault();
+            alert('Please verify and confirm your bank account first.');
+        }
+    });
+
+    loadBanks();
+})();
+</script>
+
+<%- include('../partials/vendor-shell-end') %>

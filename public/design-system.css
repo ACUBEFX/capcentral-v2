@@ -1,0 +1,271 @@
+﻿/* =========================================================
+   CAPCENTRAL SHARED DESIGN SYSTEM
+   Foundation for admin and vendor interfaces.
+   Existing page-specific styling remains in place.
+   ========================================================= */
+
+:root {
+    /* Brand */
+    --cc-brand: #263449;
+    --cc-brand-dark: #111827;
+    --cc-brand-hover: #344761;
+    --cc-accent: #176b55;
+
+    /* Surfaces */
+    --cc-page: #f3f5f9;
+    --cc-surface: #ffffff;
+    --cc-surface-soft: #f8fafc;
+
+    /* Text */
+    --cc-text: #1e293b;
+    --cc-heading: #111827;
+    --cc-muted: #64748b;
+    --cc-text-inverse: #ffffff;
+
+    /* Borders and elevation */
+    --cc-border: #e2e8f0;
+    --cc-border-strong: #cbd5e1;
+    --cc-shadow-sm: 0 2px 8px rgba(15, 23, 42, .04);
+    --cc-shadow-md: 0 5px 18px rgba(15, 23, 42, .07);
+
+    /* Status */
+    --cc-success: #166534;
+    --cc-success-bg: #dcfce7;
+    --cc-warning: #92400e;
+    --cc-warning-bg: #fef3c7;
+    --cc-danger: #b42332;
+    --cc-danger-bg: #fee2e2;
+    --cc-info: #1d4ed8;
+    --cc-info-bg: #dbeafe;
+
+    /* Shape */
+    --cc-radius-sm: 7px;
+    --cc-radius-md: 10px;
+    --cc-radius-lg: 14px;
+    --cc-radius-xl: 18px;
+    --cc-radius-pill: 999px;
+
+    /* Spacing */
+    --cc-space-1: 4px;
+    --cc-space-2: 8px;
+    --cc-space-3: 12px;
+    --cc-space-4: 16px;
+    --cc-space-5: 20px;
+    --cc-space-6: 24px;
+    --cc-space-8: 32px;
+    --cc-space-10: 40px;
+
+    /* Typography */
+    --cc-font: Inter, "Segoe UI", Arial, sans-serif;
+    --cc-text-xs: 11px;
+    --cc-text-sm: 13px;
+    --cc-text-base: 14px;
+    --cc-text-lg: 18px;
+    --cc-text-xl: 22px;
+
+    /* Interaction */
+    --cc-transition: 180ms ease;
+    --cc-focus: 0 0 0 3px rgba(38, 52, 73, .15);
+}
+
+/* Reusable components: opt-in to avoid changing existing pages. */
+
+.cc-page {
+    width: min(100% - 32px, 1440px);
+    margin-inline: auto;
+    padding-block: var(--cc-space-6);
+}
+
+.cc-card {
+    min-width: 0;
+    padding: var(--cc-space-6);
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius-lg);
+    box-shadow: var(--cc-shadow-sm);
+}
+
+.cc-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cc-space-4);
+    margin-bottom: var(--cc-space-5);
+}
+
+.cc-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cc-space-2);
+    min-height: 40px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--cc-radius-sm);
+    background: var(--cc-brand);
+    color: var(--cc-text-inverse);
+    font: 600 var(--cc-text-sm)/1.4 var(--cc-font);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background var(--cc-transition),
+                border-color var(--cc-transition),
+                box-shadow var(--cc-transition);
+}
+
+.cc-button:hover {
+    background: var(--cc-brand-hover);
+}
+
+.cc-button-secondary {
+    background: var(--cc-surface);
+    color: var(--cc-brand);
+    border-color: var(--cc-border-strong);
+}
+
+.cc-button-secondary:hover {
+    background: var(--cc-surface-soft);
+}
+
+.cc-button-danger {
+    background: var(--cc-danger);
+}
+
+.cc-button-danger:hover {
+    background: #941c29;
+}
+
+.cc-field {
+    display: grid;
+    gap: var(--cc-space-2);
+    min-width: 0;
+}
+
+.cc-field input,
+.cc-field select,
+.cc-field textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--cc-border-strong);
+    border-radius: var(--cc-radius-sm);
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font: inherit;
+}
+
+.cc-field textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.cc-field input:focus,
+.cc-field select:focus,
+.cc-field textarea:focus,
+.cc-button:focus-visible {
+    outline: none;
+    border-color: var(--cc-brand);
+    box-shadow: var(--cc-focus);
+}
+
+.cc-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius-md);
+    background: var(--cc-surface);
+    -webkit-overflow-scrolling: touch;
+}
+
+.cc-table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.cc-table-wrap th {
+    background: var(--cc-surface-soft);
+    color: var(--cc-muted);
+    font-size: var(--cc-text-xs);
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.cc-table-wrap th,
+.cc-table-wrap td {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--cc-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.cc-table-wrap tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.cc-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px 10px;
+    border-radius: var(--cc-radius-pill);
+    font-size: var(--cc-text-xs);
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.cc-status-success {
+    background: var(--cc-success-bg);
+    color: var(--cc-success);
+}
+
+.cc-status-warning {
+    background: var(--cc-warning-bg);
+    color: var(--cc-warning);
+}
+
+.cc-status-danger {
+    background: var(--cc-danger-bg);
+    color: var(--cc-danger);
+}
+
+.cc-status-info {
+    background: var(--cc-info-bg);
+    color: var(--cc-info);
+}
+
+.cc-muted {
+    color: var(--cc-muted);
+}
+
+.cc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: var(--cc-space-4);
+}
+
+@media (max-width: 600px) {
+    .cc-page {
+        width: min(100% - 24px, 1440px);
+        padding-block: var(--cc-space-4);
+    }
+
+    .cc-card {
+        padding: var(--cc-space-4);
+    }
+
+    .cc-card-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cc-button {
+        max-width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cc-button {
+        transition: none;
+    }
+}

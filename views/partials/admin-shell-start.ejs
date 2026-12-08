@@ -1,4 +1,6 @@
-﻿<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/design-system.css">
+<link rel="stylesheet" href="/vendor-admin.css">
 
 <div class="admin-layout">
     <aside class="admin-sidebar" id="shared-admin-sidebar">
@@ -22,6 +24,9 @@
             <a href="/admin/customers" class="<%= adminActivePage === 'customers' ? 'active' : '' %>">Customers</a>
             <a href="/admin/services" class="<%= adminActivePage === 'services' ? 'active' : '' %>">Cap Services</a>
             <a href="/admin/revenue" class="<%= adminActivePage === 'revenue' ? 'active' : '' %>">Revenue</a>
+            <a href="/admin/vendors" class="<%= adminActivePage === 'vendors' ? 'active' : '' %>">Vendors</a>
+            <a href="/admin/vendor-bank-accounts" class="<%= adminActivePage === 'vendor-bank-accounts' ? 'active' : '' %>">Vendor Bank Accounts</a>
+            <a href="/admin/vendor-payouts" class="<%= adminActivePage === 'vendor-payouts' ? 'active' : '' %>">Vendor Payouts</a>
         </nav>
     </aside>
 
@@ -34,7 +39,7 @@
                     id="shared-admin-toggle"
                     aria-label="Open navigation"
                     aria-expanded="false"
-                    aria-controls="shared-admin-sidebar">☰</button>
+                    aria-controls="shared-admin-sidebar">&#9776;</button>
 
             <h1><%= adminPageTitle %></h1>
 

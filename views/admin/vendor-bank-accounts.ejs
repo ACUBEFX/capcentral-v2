@@ -1,0 +1,159 @@
+<body class="admin-page">
+<%- include('../partials/admin-shell-start', {
+    admin: admin,
+    adminPageTitle: 'Vendor Bank Accounts',
+    adminActivePage: 'vendor-bank-accounts'
+}) %>
+<main class="vendor-admin-page vendor-bank-page">
+
+    <p>
+        <a class="back" href="/admin/vendors">
+            ← Back to vendor management
+        </a>
+    </p>
+
+    <h1>Vendor Bank Accounts</h1>
+
+    <p class="muted">
+        Review vendor-submitted bank details before allowing them to receive payouts.
+        Account numbers are encrypted and only the last four digits are displayed.
+    </p>
+
+    <% if (message) { %>
+        <div class="notice"><%= message %></div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="error"><%= error %></div>
+    <% } %>
+
+    <section class="panel">
+        <h2>Submitted accounts (<%= accounts.length %>)</h2>
+
+        <% if (!accounts.length) { %>
+            <div class="empty">No vendor bank accounts have been submitted.</div>
+        <% } %>
+
+        <% accounts.forEach(account => { %>
+            <article class="account">
+
+                <div class="heading">
+                    <h3><%= account.business_name %></h3>
+
+                    <span class="status <%= account.verification_status %>">
+                        <%= account.verification_status %>
+                    </span>
+                </div>
+
+                <p class="muted">
+                    Vendor: <%= account.username %> (<%= account.email %>)<br>
+                    Vendor ID: <%= account.vendor_id %><br>
+                    Vendor status: <%= account.vendor_status %><br>
+                    Bank: <%= account.bank_name %><br>
+                    Bank code: <%= account.bank_code %><br>
+                    Account name: <strong><%= account.account_name %></strong><br>
+                    Account number: ******<%= account.account_last4 %><br>
+                    Submitted: <%= new Date(account.created_at).toLocaleString() %><br>
+                    Primary account: <%= Number(account.is_primary) === 1 ? 'Yes' : 'No' %>
+                </p>
+
+                <% if (account.rejection_reason) { %>
+                    <p class="muted">
+                        <strong>Rejection reason:</strong>
+                        <%= account.rejection_reason %>
+                    </p>
+                <% } %>
+
+                <% if (account.reviewed_at) { %>
+                    <p class="muted">
+                        Reviewed: <%= new Date(account.reviewed_at).toLocaleString() %>
+                        <% if (account.reviewer_username) { %>
+                            by <%= account.reviewer_username %>
+                        <% } %>
+                    </p>
+                    <% if (
+    account.verification_status === 'verified' &&
+    !account.paystack_recipient_code
+) { %>
+    <div class="actions">
+        <form
+            action="/admin/vendor-bank-accounts/<%= account.id %>/create-recipient"
+            method="POST"
+            onsubmit="return confirm('Create or retrieve this Paystack transfer recipient?');"
+        >
+            <input
+                type="hidden"
+                name="_csrf"
+                value="<%= csrfToken %>"
+            >
+
+            <button type="submit">
+                Create Paystack Recipient
+            </button>
+        </form>
+    </div>
+<% } else if (account.paystack_recipient_code) { %>
+    <p class="muted">
+        <strong>Paystack recipient:</strong> Configured
+    </p>
+<% } %>
+                <% } %>
+
+                <% if (account.verification_status === 'pending') { %>
+
+                    <div class="actions">
+
+                        <form
+                            action="/admin/vendor-bank-accounts/<%= account.id %>/approve"
+                            method="POST"
+                            onsubmit="return confirm('Approve this vendor bank account?');"
+                        >
+                            <input
+                                type="hidden"
+                                name="_csrf"
+                                value="<%= csrfToken %>"
+                            >
+
+                            <button type="submit">
+                                Approve Bank Account
+                            </button>
+                        </form>
+
+                        <form
+                            action="/admin/vendor-bank-accounts/<%= account.id %>/reject"
+                            method="POST"
+                            onsubmit="return confirm('Reject this bank account?');"
+                        >
+                            <input
+                                type="hidden"
+                                name="_csrf"
+                                value="<%= csrfToken %>"
+                            >
+
+                            <label for="reason-<%= account.id %>">
+                                Rejection reason
+                            </label>
+
+                            <textarea
+                                id="reason-<%= account.id %>"
+                                name="rejection_reason"
+                                maxlength="2000"
+                                required
+                                placeholder="Explain why this account is being rejected"
+                            ></textarea>
+
+                            <button class="danger" type="submit">
+                                Reject Bank Account
+                            </button>
+                        </form>
+
+                    </div>
+
+                <% } %>
+
+            </article>
+        <% }) %>
+    </section>
+
+</main>
+<%- include('../partials/admin-shell-end') %>

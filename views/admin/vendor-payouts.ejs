@@ -1,0 +1,350 @@
+<body class="admin-page">
+<%- include('../partials/admin-shell-start', {
+    admin: admin,
+    adminPageTitle: 'Vendor Payouts',
+    adminActivePage: 'vendor-payouts'
+}) %>
+<main class="vendor-admin-page vendor-payout-page">
+    <p>
+        <a class="back" href="/admin/vendors">Back to vendor management</a>
+    </p>
+
+    <h1>Vendor Payout Requests</h1>
+    <p class="muted">
+        Review payout requests, verify linked earnings and manage approvals.
+        Approval does not send money.
+    </p>
+
+    <% if (notice) { %>
+        <div class="notice"><%= notice %></div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="error"><%= error %></div>
+    <% } %>
+
+    <section class="panel">
+        <h2>All payout requests</h2>
+
+        <% if (!payouts.length) { %>
+            <p class="empty">No vendor payout requests have been submitted.</p>
+        <% } %>
+
+        <% payouts.forEach(payout => { %>
+            <article class="payout">
+                <div class="heading">
+                    <h2><%= payout.business_name %></h2>
+                    <span class="status <%= payout.status %>">
+                        <%= payout.status %>
+                    </span>
+                </div>
+
+                <p class="muted">
+                    Reference: <%= payout.payout_reference %>
+                    | Request #<%= payout.id %>
+                </p>
+
+                <div class="details">
+                    <div class="detail">
+                        <strong>Requested amount</strong>
+                        <span>&#8358;<%= Number(payout.amount).toLocaleString('en-NG', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }) %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Vendor account</strong>
+                        <span><%= payout.username %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Email</strong>
+                        <span><%= payout.email %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Bank</strong>
+                        <span><%= payout.bank_name %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Account name</strong>
+                        <span><%= payout.account_name %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Account number</strong>
+                        <span>****<%= payout.account_last4 %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Bank verification</strong>
+                        <span><%= payout.verification_status %></span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Linked earnings</strong>
+                        <span><%= payout.earning_count %> item(s)</span>
+                    </div>
+
+                    <div class="detail">
+                        <strong>Requested on</strong>
+                        <span><%= new Date(payout.requested_at).toLocaleString('en-NG') %></span>
+                    </div>
+                </div>
+
+                <% if (payout.failure_reason) { %>
+                    <p><strong>Previous decision/note:</strong>
+                        <%= payout.failure_reason %>
+                    </p>
+                <% } %>
+
+                <h3>Linked earnings</h3>
+
+                <% const linkedItems = itemsByPayout[payout.id] || []; %>
+
+                <% if (linkedItems.length) { %>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Quantity</th>
+                                    <th>Order</th>
+                                    <th>Amount</th>
+                                    <th>Earnings status</th>
+                                    <th>Fulfilment</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% linkedItems.forEach(item => { %>
+                                    <% if (!item.earning_id) { %>
+                                        <tr>
+                                            <td colspan="6">
+                                                <strong>INTEGRITY WARNING:</strong>
+                                                Payout item #<%= item.payout_item_id %>
+                                                has no matching earning for this vendor.
+                                                Do not transfer this payout.
+                                            </td>
+                                        </tr>
+                                    <% } else { %>
+                                        <tr>
+                                            <td><%= item.product_name %></td>
+                                            <td><%= item.quantity %></td>
+                                            <td>#<%= item.order_id %></td>
+                                            <td>&#8358;<%= Number(item.amount).toLocaleString('en-NG', {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2
+                                            }) %></td>
+                                            <td><%= item.earnings_status %></td>
+                                            <td><%= item.fulfillment_status %></td>
+                                        </tr>
+                                    <% } %>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } else { %>
+                    <p class="muted">No linked earning items.</p>
+                <% } %>
+
+                <h3>Transfer attempt history</h3>
+
+                <% const payoutAttempts =
+    (typeof attemptsByPayout !== 'undefined' &&
+     attemptsByPayout &&
+     attemptsByPayout[payout.id]) || []; %>
+
+                <% if (payoutAttempts.length) { %>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Attempt</th>
+                                    <th>Reference</th>
+                                    <th>Transfer code</th>
+                                    <th>Status</th>
+                                    <th>Amount</th>
+                                    <th>Provider message</th>
+                                    <th>Initiated</th>
+                                    <th>Completed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% payoutAttempts.forEach(attempt => { %>
+                                    <tr>
+                                        <td><%= attempt.attempt_number %></td>
+                                        <td><%= attempt.reference %></td>
+                                        <td><%= attempt.transfer_code || 'Not returned' %></td>
+                                        <td><%= attempt.status %></td>
+                                        <td>
+                                            &#8358;<%= (Number(attempt.amount_kobo) / 100).toLocaleString('en-NG', {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2
+                                            }) %>
+                                        </td>
+                                        <td><%= attempt.provider_message || 'Ã¢â‚¬â€' %></td>
+                                        <td><%= attempt.initiated_at ? new Date(attempt.initiated_at).toLocaleString('en-NG') : 'Ã¢â‚¬â€' %></td>
+                                        <td><%= attempt.completed_at ? new Date(attempt.completed_at).toLocaleString('en-NG') : 'Ã¢â‚¬â€' %></td>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } else { %>
+                    <p class="muted">No transfer attempts recorded.</p>
+                <% } %>
+
+                <% if (payout.status === 'pending') { %>
+                    <div class="actions">
+                        <form method="POST"
+                            action="/admin/vendor-payouts/<%= payout.id %>/approve">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button class="approve" type="submit">
+                                Approve request
+                            </button>
+                        </form>
+
+                        <form method="POST"
+                            action="/admin/vendor-payouts/<%= payout.id %>/reject">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <label for="reason-<%= payout.id %>">
+                                Rejection reason
+                            </label>
+                            <textarea
+                                id="reason-<%= payout.id %>"
+                                name="reason"
+                                maxlength="1000"
+                                required
+                                placeholder="Explain why this payout is rejected"></textarea>
+                            <button class="reject" type="submit">
+                                Reject and release earnings
+                            </button>
+                        </form>
+                    </div>
+                <% } else if (payout.status === 'approved') { %>
+    <p class="muted">
+        Approved. Ready for the separate transfer stage.
+        No money has been sent by this approval.
+    </p>
+
+    <div class="actions">
+        <form method="POST"
+              action="/admin/vendor-payouts/<%= payout.id %>/transfer"
+              onsubmit="return confirm('Initiate the Paystack transfer for this approved payout?');">
+
+            <input type="hidden"
+                   name="_csrf"
+                   value="<%= csrfToken %>">
+
+            <button class="approve" type="submit">
+                Initiate Transfer
+            </button>
+        </form>
+    </div>
+
+    <% } else if (
+    ['processing', 'failed', 'success'].includes(payout.status)
+) { %>
+    <p class="muted">
+        Transfer recorded. Check its current status directly with Paystack.
+    </p>
+
+    <div class="actions">
+        <form method="POST"
+              action="/admin/vendor-payouts/<%= payout.id %>/verify-transfer">
+
+            <input type="hidden"
+                   name="_csrf"
+                   value="<%= csrfToken %>">
+
+            <button class="approve" type="submit">
+                Verify Transfer with Paystack
+            </button>
+        </form>
+
+        <% const latestAttempt = payoutAttempts[0]; %>
+
+        <% if (
+            payout.status === 'processing' &&
+            latestAttempt &&
+            latestAttempt.status === 'otp' &&
+            latestAttempt.transfer_code
+        ) { %>
+            <form method="POST"
+                  action="/admin/vendor-payouts/<%= payout.id %>/finalize-transfer">
+
+                <input type="hidden"
+                       name="_csrf"
+                       value="<%= csrfToken %>">
+
+                <label for="transfer-otp-<%= payout.id %>">
+                    Paystack transfer OTP
+                </label>
+
+                <input
+                    id="transfer-otp-<%= payout.id %>"
+                    type="password"
+                    name="otp"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    pattern="[0-9]{4,8}"
+                    minlength="4"
+                    maxlength="8"
+                    required>
+
+                <button class="approve" type="submit">
+                    Finalize Existing Transfer
+                </button>
+
+                <p class="muted">
+                    This submits the OTP to Paystack for the existing transfer.
+                    It does not create another transfer. Independent verification
+                    is still required before earnings are marked paid.
+                </p>
+            </form>
+        <% } %>
+
+        <% if (
+            payout.status === 'failed' &&
+            latestAttempt &&
+            latestAttempt.status === 'failed'
+        ) { %>
+            <form method="POST"
+                  action="/admin/vendor-payouts/<%= payout.id %>/release-failed-earnings"
+                  onsubmit="return confirm('Verify the failed transfer with Paystack and release its held earnings?');">
+
+                <input type="hidden"
+                       name="_csrf"
+                       value="<%= csrfToken %>">
+
+                <label for="recovery-reason-<%= payout.id %>">
+                    Reason for releasing earnings
+                </label>
+
+                <textarea
+                    id="recovery-reason-<%= payout.id %>"
+                    name="reason"
+                    minlength="10"
+                    maxlength="500"
+                    required
+                    placeholder="Explain why these earnings should be released"></textarea>
+
+                <button class="reject" type="submit">
+                    Verify Failure and Release Earnings
+                </button>
+
+                <p class="muted">
+                    Paystack failure is independently verified before earnings
+                    are released. The original payout remains failed.
+                </p>
+            </form>
+        <% } %>
+    </div>
+<% } %>
+            </article>
+        <% }) %>
+    </section>
+</main>
+<%- include('../partials/admin-shell-end') %>

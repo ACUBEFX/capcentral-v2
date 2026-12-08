@@ -1,0 +1,129 @@
+<%- include('../partials/vendor-shell-start', {
+    vendor: vendor,
+    csrfToken: csrfToken,
+    vendorPageTitle: 'Orders',
+    vendorActivePage: 'orders'
+}) %>
+
+<main class="vendor-orders-page vendor-content-page">
+    <section class="panel">
+        <a class="back" href="/vendor/dashboard">&#8592; Vendor dashboard</a>
+
+        <h1>Your Orders</h1>
+        <p class="muted">
+            Orders containing products allocated to your vendor account.
+        </p>
+
+        <% if (message) { %>
+            <p class="message"><%= message %></p>
+        <% } %>
+
+        <% if (error) { %>
+            <p class="error"><%= error %></p>
+        <% } %>
+
+        <% if (items.length) { %>
+
+            <section class="vendor-search-panel" data-vendor-search>
+                <div class="vendor-search-row">
+                    <div class="vendor-search-input-wrap">
+                        <span class="vendor-search-icon" aria-hidden="true">&#128269;</span>
+                        <input
+                            type="search"
+                            class="vendor-search-input"
+                            data-search-input
+                            placeholder="Search order number, customer, product or status..."
+                            aria-label="Search orders"
+                            autocomplete="off">
+                    </div>
+
+                    <button
+                        type="button"
+                        class="vendor-search-clear"
+                        data-search-clear
+                        hidden>
+                        Clear
+                    </button>
+                </div>
+
+                <p class="vendor-search-count" data-search-count aria-live="polite"></p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order Reference</th>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Vendor Earnings</th>
+                                <th>Fulfilment</th>
+                                <th>Date</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <% items.forEach(item => { %>
+                                <tr data-search-row data-search="<%= [
+                                    item.order_reference,
+                                    item.order_id,
+                                    item.customer_name,
+                                    item.product_name,
+                                    item.fulfillment_status
+                                ].filter(Boolean).join(' ') %>">
+
+                                    <td>
+                                        <strong><%= item.order_reference %></strong>
+                                        <br>
+                                        <small><%= item.customer_name || '' %></small>
+                                    </td>
+
+                                    <td><%= item.product_name %></td>
+                                    <td><%= item.quantity %></td>
+
+                                    <td>
+                                        &#8358;<%= Number(item.vendor_amount).toLocaleString('en-NG', {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        }) %>
+                                    </td>
+
+                                    <td>
+                                        <span class="status">
+                                            <%= item.fulfillment_status %>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <%= new Date(item.created_at).toLocaleDateString('en-NG') %>
+                                    </td>
+
+                                    <td>
+                                        <a
+                                            class="link"
+                                            href="/vendor/orders/<%= item.order_id %>">
+                                            View
+                                        </a>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+
+                    <div class="vendor-search-empty" data-search-empty hidden>
+                        <h3>No matching orders</h3>
+                        <p>Try another order number, customer, product or status.</p>
+                    </div>
+                </div>
+            </section>
+
+        <% } else { %>
+            <p class="muted">
+                You do not have any successfully paid orders allocated to your account yet.
+            </p>
+        <% } %>
+    </section>
+</main>
+
+<script src="/vendor-search.js" defer></script>
+<%- include('../partials/vendor-shell-end') %>
